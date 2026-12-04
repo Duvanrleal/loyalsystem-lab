@@ -1,0 +1,272 @@
+{% extends "admin/layout.html" %}
+{% from "partials/brand_mark.html" import monogram_mark %}
+{% from "partials/icons.html" import status_badge %}
+
+{% block title %}Panel General — LoyalSystem{% endblock %}
+
+{% block content %}
+<div class="space-y-8">
+  <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-bold text-[#111214] tracking-tight">Panel de fidelización y laboratorio</h1>
+      <p class="text-sm text-neutral-600 mt-1">
+        Control centralizado de clientes, solicitudes técnicas, comprobantes y puntos LoyalSystem.
+      </p>
+    </div>
+    <div class="flex items-center gap-2">
+      <a href="/portal" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#111214] bg-white border border-neutral-300 rounded-lg hover:bg-neutral-50 transition-colors whitespace-nowrap">
+        Vista del cliente
+      </a>
+      <button
+        type="button"
+        data-modal-open="redeem-modal"
+        {% if not modal_clients %}disabled{% endif %}
+        class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#111214] bg-white border border-neutral-300 rounded-lg hover:bg-neutral-50 disabled:opacity-40 transition-colors whitespace-nowrap"
+      >
+        Canjear puntos
+      </button>
+    </div>
+  </div>
+
+  <!-- 5 KPIs incluyendo ingresos totales registrados -->
+  <div class="grid grid-cols-2 lg:grid-cols-5 bg-white border border-neutral-200 rounded-xl divide-y lg:divide-y-0 lg:divide-x divide-neutral-200">
+    <div class="p-5">
+      <p class="text-xs font-medium text-neutral-500">Clientes registrados</p>
+      <p class="text-2xl font-bold font-mono-tabular text-[#111214] mt-1.5">{{ metrics.total_clients | num }}</p>
+      <p class="text-xs text-neutral-500 mt-1">Directorio activo</p>
+    </div>
+    <div class="p-5">
+      <p class="text-xs font-medium text-neutral-500">Puntos en circulación</p>
+      <p class="text-2xl font-bold font-mono-tabular text-[#111214] mt-1.5">{{ metrics.total_points_active | num }}</p>
+      <p class="text-xs text-neutral-500 mt-1">Disponibles para canje</p>
+    </div>
+    <div class="p-5">
+      <p class="text-xs font-medium text-neutral-500">Servicios acreditados</p>
+      <p class="text-2xl font-bold font-mono-tabular text-emerald-700 mt-1.5">{{ metrics.total_services_count | num }}</p>
+      <p class="text-xs text-neutral-500 mt-1">Trabajos y ventas</p>
+    </div>
+    <div class="p-5">
+      <p class="text-xs font-medium text-neutral-500">Canjes aplicados</p>
+      <p class="text-2xl font-bold font-mono-tabular text-amber-700 mt-1.5">{{ metrics.total_redemptions_count | num }}</p>
+      <p class="text-xs text-neutral-500 mt-1">{{ metrics.total_redeemed_points | num }} pts redimidos</p>
+    </div>
+    <div class="p-5 col-span-2 lg:col-span-1">
+      <p class="text-xs font-medium text-neutral-500">Ingresos registrados</p>
+      <p class="text-xl font-bold font-mono-tabular text-[#111214] mt-1.5">{{ metrics.total_revenue_cop | currency }}</p>
+      <p class="text-xs text-neutral-500 mt-1">Acumulado histórico</p>
+    </div>
+  </div>
+
+  <!-- Comprobantes de canje pendientes de entrega en mostrador -->
+  {% if pending_vouchers %}
+  <div class="bg-white border border-amber-200 rounded-xl overflow-hidden">
+    <div class="px-5 py-4 border-b border-amber-200 bg-amber-50/50 flex items-center justify-between gap-2">
+      <div>
+        <h2 class="text-base font-bold text-[#111214]">Comprobantes de canje por entregar en mostrador</h2>
+        <p class="text-xs text-neutral-600 mt-0.5">Canjes realizados desde el Portal del Cliente pendientes de validación física.</p>
+      </div>
+      <span class="font-mono-tabular text-xs font-semibold text-amber-800">{{ pending_vouchers | length }} pendientes</span>
+    </div>
+    <div class="divide-y divide-neutral-200">
+      {% for v in pending_vouchers %}
+      <div class="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="px-2 py-0.5 rounded bg-[#111214] text-white font-mono-tabular text-xs font-bold">{{ v.voucher_code }}</span>
+            <a href="/admin/clients/{{ v.client_id }}" class="text-sm font-semibold text-[#111214] hover:underline">{{ v.client_name }}</a>
+            <span class="text-xs text-neutral-500">· {{ v.service_name }}</span>
+          </div>
+          <p class="text-xs text-neutral-500 font-mono-tabular mt-1">{{ v.created_at | datetime }} · -{{ v.points | num }} pts</p>
+        </div>
+        <form method="post" action="/admin/vouchers/{{ v.id }}/deliver">
+          <input type="hidden" name="return_to" value="/admin" />
+          <button type="submit" class="px-3.5 py-2 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg transition-colors whitespace-nowrap">
+            Marcar entregado
+          </button>
+        </form>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Solicitudes activas del Portal del Cliente (con cambio de estado + precarga completa) -->
+  {% if active_requests %}
+  <div class="bg-white border border-neutral-200 rounded-xl overflow-hidden">
+    <div class="px-5 py-4 border-b border-neutral-200 flex items-center justify-between gap-2">
+      <div>
+        <h2 class="text-base font-bold text-[#111214]">Solicitudes activas desde el Portal del Cliente</h2>
+        <p class="text-xs text-neutral-500 mt-0.5">Actualiza el estado técnico o acredita los puntos al finalizar el trabajo.</p>
+      </div>
+      <span class="font-mono-tabular text-xs font-semibold text-amber-700 shrink-0">{{ active_requests | length }} activas</span>
+    </div>
+    <div class="divide-y divide-neutral-200">
+      {% for req in active_requests %}
+      <div class="px-5 py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <a href="/admin/clients/{{ req.client_id }}" class="text-sm font-semibold text-[#111214] hover:underline">{{ req.client_name }}</a>
+            <span class="text-xs text-neutral-500">· {{ req.service_name }}</span>
+            {{ status_badge(req.status) }}
+          </div>
+          <p class="text-xs text-neutral-600 mt-1">{{ req.notes }}</p>
+          <p class="text-[11px] font-mono-tabular text-neutral-400 mt-1">
+            {{ req.created_at | datetime }}{% if req.device_info %} · {{ req.device_info }}{% endif %}
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <form method="post" action="/admin/requests/{{ req.id }}/status" class="inline-flex items-center gap-1.5">
+            <input type="hidden" name="return_to" value="/admin" />
+            <select name="status" aria-label="Cambiar estado de solicitud" class="px-2.5 py-1.5 text-xs bg-white border border-neutral-300 rounded-lg text-[#111214]">
+              {% for st in request_statuses %}
+              <option value="{{ st }}" {% if st == req.status %}selected{% endif %}>{{ st }}</option>
+              {% endfor %}
+            </select>
+            <button type="submit" class="px-2.5 py-1.5 text-xs font-medium text-neutral-700 bg-neutral-100 hover:bg-neutral-200 rounded-lg">
+              Guardar
+            </button>
+          </form>
+
+          <button
+            type="button"
+            data-modal-open="service-modal"
+            data-client-id="{{ req.client_id }}"
+            data-service-id="{{ req.service_id }}"
+            data-request-id="{{ req.id }}"
+            data-device-info="{{ req.device_info }}"
+            data-notes="{{ req.notes }}"
+            class="px-3.5 py-1.5 text-xs font-semibold text-white bg-[#111214] rounded-lg hover:bg-neutral-800 transition-colors whitespace-nowrap"
+          >
+            Atender y sumar puntos
+          </button>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Bloque operativo 2 columnas -->
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    <!-- Clientes frecuentes -->
+    <div class="lg:col-span-5 bg-white border border-neutral-200 rounded-xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-neutral-200 flex items-center justify-between gap-2">
+        <div>
+          <h2 class="text-base font-bold text-[#111214]">Clientes frecuentes</h2>
+          <p class="text-xs text-neutral-500 mt-0.5">Mayor saldo acumulado de puntos.</p>
+        </div>
+        <a href="/admin/clients" class="text-xs font-semibold text-[#111214] hover:underline whitespace-nowrap">Ver todos</a>
+      </div>
+
+      {% if not top_clients %}
+      <div class="p-8 text-center">
+        <p class="text-sm text-neutral-600">No hay clientes registrados aún.</p>
+        <button type="button" data-modal-open="client-modal" class="mt-3 px-4 py-2 text-xs font-semibold text-white bg-[#111214] rounded-lg">
+          Registrar primer cliente
+        </button>
+      </div>
+      {% else %}
+      <div class="divide-y divide-neutral-200">
+        {% for client in top_clients %}
+        <div class="px-5 py-3.5 flex items-center justify-between gap-3 hover:bg-neutral-50/70 transition-colors">
+          <a href="/admin/clients/{{ client.id }}" class="min-w-0 flex-1">
+            <p class="text-sm font-semibold text-[#111214] truncate hover:underline">{{ client.full_name }}</p>
+            <p class="text-xs text-neutral-500 mt-0.5 truncate">{{ client.client_type }} · <span class="font-mono-tabular">{{ client.phone }}</span></p>
+          </a>
+          <div class="flex items-center gap-2 shrink-0">
+            <span class="font-mono-tabular text-sm font-bold text-[#111214] mr-1">{{ client.points | num }} pts</span>
+            <button type="button" data-modal-open="service-modal" data-client-id="{{ client.id }}" title="Registrar servicio" aria-label="Sumar servicio a {{ client.full_name }}" class="p-1.5 text-neutral-700 bg-neutral-100 hover:bg-[#111214] hover:text-white rounded-md transition-colors">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+            </button>
+            <button type="button" data-modal-open="redeem-modal" data-client-id="{{ client.id }}" {% if client.points <= 0 %}disabled{% endif %} title="Canjear puntos" aria-label="Canjear puntos de {{ client.full_name }}" class="p-1.5 text-neutral-700 bg-neutral-100 hover:bg-[#111214] hover:text-white disabled:opacity-35 rounded-md transition-colors">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/></svg>
+            </button>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- Movimientos recientes -->
+    <div class="lg:col-span-7 bg-white border border-neutral-200 rounded-xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-neutral-200 flex items-center justify-between gap-2">
+        <div>
+          <h2 class="text-base font-bold text-[#111214]">Últimos movimientos de puntos</h2>
+          <p class="text-xs text-neutral-500 mt-0.5">Registro reciente de servicios, redenciones y ajustes.</p>
+        </div>
+        <a href="/admin/backup" class="text-xs font-semibold text-[#111214] hover:underline whitespace-nowrap">Ver bitácora</a>
+      </div>
+
+      {% if not recent_transactions %}
+      <div class="p-8 text-center text-sm text-neutral-600">Todavía no existen movimientos registrados.</div>
+      {% else %}
+      <div class="divide-y divide-neutral-200">
+        {% for tx in recent_transactions %}
+        {% set is_positive = (tx.type == 'earned') or (tx.type == 'adjustment' and tx.points > 0) %}
+        <div class="px-5 py-3.5 flex items-start justify-between gap-4">
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <p class="text-sm font-semibold text-[#111214] truncate">{{ tx.service_name }}</p>
+              {% if tx.voucher_code %}
+              <span class="px-1.5 py-0.5 rounded bg-neutral-100 text-[10px] font-mono-tabular font-semibold text-neutral-700">{{ tx.voucher_code }}</span>
+              {% endif %}
+            </div>
+            <p class="text-xs text-neutral-500 mt-0.5 truncate">
+              {% if tx.client_name %}
+              <a href="/admin/clients/{{ tx.client_id }}" class="font-medium text-neutral-700 hover:underline">{{ tx.client_name }}</a>
+              {% else %}
+              Cliente eliminado
+              {% endif %}
+              · {{ tx.reason }}
+            </p>
+            <p class="text-[11px] font-mono-tabular text-neutral-400 mt-1">
+              {{ tx.created_at | datetime }}{% if tx.amount_cop %} · {{ tx.amount_cop | currency }}{% endif %}
+            </p>
+          </div>
+          <div class="text-right shrink-0">
+            <p class="font-mono-tabular text-sm font-bold {% if is_positive %}text-emerald-700{% else %}text-amber-700{% endif %}">
+              {% if tx.type == 'earned' %}+{{ tx.points | num }}{% elif tx.type == 'redeemed' %}-{{ tx.points | num }}{% else %}{{ '+' if tx.points > 0 else '' }}{{ tx.points | num }}{% endif %} pts
+            </p>
+            <p class="text-[11px] font-mono-tabular text-neutral-400 mt-0.5">Saldo: {{ tx.balance_after | num }}</p>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Asignación directa de servicios -->
+  <div class="bg-white border border-neutral-200 rounded-xl p-5">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-neutral-200">
+      <div class="flex items-center gap-3">
+        {{ monogram_mark('w-9 h-9 text-[#111214] shrink-0') }}
+        <div>
+          <h2 class="text-base font-bold text-[#111214]">Líneas de trabajo LoyalSystem — Asignación directa</h2>
+          <p class="text-xs text-neutral-500">Haz clic en cualquier servicio para registrar una orden y sumar puntos.</p>
+        </div>
+      </div>
+      <a href="/admin/catalog" class="text-xs font-semibold text-[#111214] hover:underline whitespace-nowrap">Administrar catálogo</a>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 pt-4">
+      {% for svc in modal_services %}
+      <button
+        type="button"
+        data-modal-open="service-modal"
+        data-service-id="{{ svc.id }}"
+        class="text-left p-3.5 rounded-lg border border-neutral-200 hover:border-[#111214] hover:bg-[#F7F8FA] transition-colors flex items-center justify-between gap-3"
+      >
+        <div class="min-w-0">
+          <p class="text-sm font-semibold text-[#111214] truncate">{{ svc.short_name }}</p>
+          <p class="text-xs text-neutral-500 font-mono-tabular mt-0.5">Ref. {{ svc.suggested_price | currency }}</p>
+        </div>
+        <span class="text-xs font-mono-tabular font-bold text-emerald-700 shrink-0">+{{ svc.base_points | num }} pts base</span>
+      </button>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

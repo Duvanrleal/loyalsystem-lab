@@ -1,0 +1,491 @@
+{% extends "base.html" %}
+{% from "partials/brand_mark.html" import circuit_mark %}
+{% from "partials/icons.html" import service_icon, status_badge %}
+
+{% block title %}Portal del Cliente — LoyalSystem{% endblock %}
+
+{% block body %}
+<div class="min-h-screen bg-[#F7F8FA] text-[#111214] flex flex-col">
+  <!-- Header del Portal -->
+  <header class="sticky top-0 z-30 h-16 bg-white/95 backdrop-blur-sm border-b border-neutral-200 px-4 sm:px-8 flex items-center justify-between gap-6">
+    <a href="/portal" class="flex items-center gap-2.5 text-lg font-bold tracking-tight text-[#111214] whitespace-nowrap shrink-0">
+      {{ circuit_mark('w-7 h-7 text-[#111214]') }}
+      <span class="font-display">LoyalSystem</span>
+    </a>
+
+    {% if active_client %}
+    <nav class="hidden md:flex items-center gap-6 text-sm font-medium text-neutral-600" aria-label="Secciones del portal">
+      <a href="#mis-puntos" class="hover:text-[#111214] transition-colors whitespace-nowrap">Mis Puntos</a>
+      <a href="#recompensas" class="hover:text-[#111214] transition-colors whitespace-nowrap">Recompensas</a>
+      <a href="#servicios-cliente" class="hover:text-[#111214] transition-colors whitespace-nowrap">Servicios</a>
+      <a href="#mi-historial" class="hover:text-[#111214] transition-colors whitespace-nowrap">Mi Historial</a>
+    </nav>
+    {% endif %}
+
+    <div class="flex items-center gap-2 shrink-0">
+      {% if is_admin_logged_in %}
+      <a href="/admin" class="px-3.5 py-2 text-xs font-semibold text-white bg-[#111214] rounded-lg hover:bg-neutral-800 transition-colors whitespace-nowrap">
+        Panel Laboratorio
+      </a>
+      {% else %}
+      <a href="/admin/login" class="px-3.5 py-2 text-xs font-semibold text-neutral-700 bg-white border border-neutral-300 rounded-lg hover:bg-neutral-50 transition-colors whitespace-nowrap">
+        Acceso Laboratorio
+      </a>
+      {% endif %}
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-10">
+    {% if not active_client %}
+    <!-- PANTALLA DE ACCESO / REGISTRO DEL CLIENTE -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
+      <div class="lg:col-span-7 bg-white border border-neutral-200 rounded-xl p-6 sm:p-8 flex flex-col justify-between">
+        <div>
+          <p class="text-xs font-semibold text-neutral-500">Portal de Fidelización LoyalSystem</p>
+          <h1 class="text-3xl sm:text-4xl font-bold text-[#111214] tracking-tight mt-2">
+            Consulta tus puntos, canjea beneficios y solicita servicio técnico
+          </h1>
+          <p class="text-sm text-neutral-600 mt-3 leading-relaxed max-w-xl">
+            Cada mantenimiento, repotenciación, recuperación de datos, licencia de Windows/Office o portátil adquirido en LoyalSystem suma puntos acumulables sin vencimiento.
+          </p>
+
+          <!-- Consulta por coincidencia exacta (seguro y privado) -->
+          <form method="post" action="/portal/lookup" class="mt-6 space-y-3">
+            <label for="portal-lookup" class="block text-xs font-semibold text-neutral-700">
+              Ingresa tu número de WhatsApp completo, correo o documento registrado
+            </label>
+            <div class="flex flex-col sm:flex-row gap-2.5">
+              <input
+                id="portal-lookup"
+                name="query"
+                type="text"
+                required
+                minlength="5"
+                placeholder="Ej. 314 582 9041 o tu correo registrado"
+                class="flex-1 px-4 py-2.5 text-sm bg-white border border-neutral-300 rounded-lg text-[#111214] placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-[#111214]/15"
+              />
+              <button
+                type="submit"
+                class="px-5 py-2.5 text-sm font-semibold text-white bg-[#111214] rounded-lg hover:bg-neutral-800 transition-colors whitespace-nowrap shrink-0"
+              >
+                Consultar mi tarjeta
+              </button>
+            </div>
+            <p class="text-[11px] text-neutral-500">
+              Por seguridad de tus datos, la consulta requiere coincidencia exacta de teléfono, correo o documento.
+            </p>
+          </form>
+        </div>
+
+        <!-- Auto-registro de cliente nuevo -->
+        <details class="mt-6 pt-5 border-t border-neutral-200 group">
+          <summary class="list-none cursor-pointer flex items-center justify-between text-xs font-semibold text-[#111214] hover:underline">
+            <span class="text-neutral-500 font-normal">¿Es tu primera vez en LoyalSystem?</span>
+            <span>Crear mi tarjeta ahora →</span>
+          </summary>
+
+          <form method="post" action="/portal/register" class="mt-4 space-y-3 pt-4 border-t border-neutral-100">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <input name="full_name" type="text" required minlength="3" placeholder="Nombre completo *" class="px-3.5 py-2 text-sm bg-white border border-neutral-300 rounded-lg text-[#111214]" />
+              <input name="phone" type="tel" required minlength="7" placeholder="WhatsApp / Teléfono *" class="px-3.5 py-2 text-sm font-mono-tabular bg-white border border-neutral-300 rounded-lg text-[#111214]" />
+              <input name="email_or_doc" type="text" placeholder="Correo o Cédula/NIT" class="px-3.5 py-2 text-sm bg-white border border-neutral-300 rounded-lg text-[#111214]" />
+              <select name="client_type" class="px-3.5 py-2 text-sm bg-white border border-neutral-300 rounded-lg text-[#111214]">
+                {% for ct in client_types %}
+                <option value="{{ ct }}">{{ ct }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <input name="notes" type="text" placeholder="Tu equipo principal (ej. Portátil Lenovo / PC de escritorio)" class="w-full px-3.5 py-2 text-sm bg-white border border-neutral-300 rounded-lg text-[#111214]" />
+            <button type="submit" class="px-5 py-2.5 text-sm font-semibold text-white bg-[#111214] rounded-lg hover:bg-neutral-800 transition-colors">
+              Registrarme y abrir mi portal
+            </button>
+          </form>
+        </details>
+      </div>
+
+      <!-- Columna derecha: Beneficios del programa (y demo solo si SHOW_DEMO_HINTS=true) -->
+      <div class="lg:col-span-5 bg-[#111214] text-white rounded-xl p-6 sm:p-8 flex flex-col justify-between">
+        <div>
+          <div class="flex items-center gap-3">
+            {{ circuit_mark('w-8 h-8 text-white shrink-0') }}
+            <div>
+              <p class="text-sm font-bold text-white">Beneficios LoyalSystem</p>
+              <p class="text-xs text-neutral-400">Programa de puntos para clientes del laboratorio</p>
+            </div>
+          </div>
+
+          <ul class="mt-6 space-y-3 text-xs text-neutral-300">
+            <li class="flex items-start gap-2.5">
+              <span class="text-emerald-400 font-bold">01.</span>
+              <span>Acumula puntos en mantenimiento de hardware, software, repotenciación, recuperación de datos, licencias y portátiles.</span>
+            </li>
+            <li class="flex items-start gap-2.5">
+              <span class="text-emerald-400 font-bold">02.</span>
+              <span>Canjea tus puntos desde el portal y obtén un código verificable (<code class="font-mono-tabular text-emerald-300">LS-XXXXXX</code>) para presentar en mostrador.</span>
+            </li>
+            <li class="flex items-start gap-2.5">
+              <span class="text-emerald-400 font-bold">03.</span>
+              <span>Solicita soporte técnico en línea y haz seguimiento al estado real de tu equipo desde cualquier dispositivo.</span>
+            </li>
+          </ul>
+
+          {% if show_demo_hints and demo_clients %}
+          <div class="mt-6 pt-5 border-t border-white/10">
+            <p class="text-[11px] font-semibold text-amber-300 uppercase tracking-wider mb-2">
+              Modo demostración activo
+            </p>
+            <div class="divide-y divide-white/10">
+              {% for cli in demo_clients %}
+              <form method="post" action="/portal/lookup">
+                <input type="hidden" name="query" value="{{ cli.phone }}" />
+                <button type="submit" class="w-full py-2.5 flex items-center justify-between gap-3 text-left hover:bg-white/[0.04] px-2 -mx-2 rounded-lg transition-colors">
+                  <div class="min-w-0">
+                    <p class="text-xs font-semibold text-white truncate">{{ cli.full_name }}</p>
+                    <p class="text-[11px] text-neutral-400 font-mono-tabular truncate">{{ cli.phone }}</p>
+                  </div>
+                  <span class="font-mono-tabular text-xs font-bold text-emerald-400 shrink-0">{{ cli.points | num }} pts</span>
+                </button>
+              </form>
+              {% endfor %}
+            </div>
+          </div>
+          {% endif %}
+        </div>
+
+        <p class="text-xs text-neutral-400 mt-6 pt-4 border-t border-white/10 leading-relaxed">
+          Tus puntos y solicitudes se sincronizan en tiempo real con el laboratorio técnico LoyalSystem.
+        </p>
+      </div>
+    </section>
+
+    <!-- Vista pública resumida de servicios -->
+    <section class="space-y-4">
+      <div>
+        <h2 class="text-lg font-bold text-[#111214]">Líneas de servicio del laboratorio</h2>
+        <p class="text-xs text-neutral-500 mt-0.5">Consulta con tu tarjeta para solicitar un servicio y acumular puntos.</p>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {% for svc in services %}
+        <div class="bg-white border border-neutral-200 rounded-xl p-5 flex flex-col justify-between">
+          <div>
+            <div class="flex items-start justify-between gap-3">
+              <div class="w-9 h-9 rounded-lg bg-[#111214] text-white flex items-center justify-center shrink-0">
+                {{ service_icon(svc.icon_key) }}
+              </div>
+              <span class="font-mono-tabular text-xs font-bold text-emerald-700">+{{ svc.suggested_points | num }} pts</span>
+            </div>
+            <h3 class="text-sm font-bold text-[#111214] mt-3">{{ svc.name }}</h3>
+            <p class="text-xs text-neutral-600 mt-1.5 leading-relaxed">{{ svc.description }}</p>
+          </div>
+          <div class="mt-4 pt-3 border-t border-neutral-100 flex items-center justify-between text-xs">
+            <span class="font-mono-tabular font-semibold text-[#111214]">Desde {{ svc.suggested_price | currency }}</span>
+            <span class="text-neutral-500">{{ svc.warranty_note }}</span>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+
+    {% else %}
+    <!-- PORTAL COMPLETO DEL CLIENTE AUTENTICADO -->
+    <section id="mis-puntos" class="scroll-mt-20 grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+      <div class="lg:col-span-7 bg-[#111214] text-white rounded-xl p-6 sm:p-8 flex flex-col justify-between">
+        <div class="flex items-start justify-between gap-4">
+          <div class="flex items-center gap-3 min-w-0">
+            {{ circuit_mark('w-9 h-9 text-white shrink-0') }}
+            <div class="min-w-0">
+              <p class="text-xs text-neutral-400">Tarjeta Digital LoyalSystem · {{ active_client.client_type }}</p>
+              <h1 class="text-2xl font-bold text-white truncate mt-0.5">{{ active_client.full_name }}</h1>
+            </div>
+          </div>
+          <form method="post" action="/portal/logout">
+            <button type="submit" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-neutral-300 bg-white/10 hover:bg-white/15 rounded-lg transition-colors whitespace-nowrap shrink-0">
+              Salir
+            </button>
+          </form>
+        </div>
+
+        <div class="my-7 flex flex-col sm:flex-row sm:items-end justify-between gap-6">
+          <div>
+            <p class="text-xs text-neutral-400">Saldo disponible actual</p>
+            <p class="text-4xl sm:text-5xl font-bold font-mono-tabular text-white mt-1">
+              {{ active_client.points | num }} <span class="text-lg font-medium text-neutral-400">pts</span>
+            </p>
+          </div>
+
+          <div class="flex gap-6 text-xs border-t sm:border-t-0 pt-4 sm:pt-0 border-white/10">
+            <div>
+              <p class="text-neutral-400">Acumulado histórico</p>
+              <p class="font-mono-tabular text-base font-semibold text-emerald-400 mt-0.5">+{{ active_client.total_earned | num }}</p>
+            </div>
+            <div>
+              <p class="text-neutral-400">Canjeado</p>
+              <p class="font-mono-tabular text-base font-semibold text-neutral-200 mt-0.5">{{ active_client.total_redeemed | num }}</p>
+            </div>
+          </div>
+        </div>
+
+        {% if next_reward %}
+        <div class="pt-4 border-t border-white/10 space-y-2">
+          <div class="flex items-center justify-between text-xs gap-2">
+            <span class="text-neutral-300">
+              {% if active_client.points >= next_reward.points_cost %}
+              Tienes {{ unlocked_count }} recompensas disponibles para canjear hoy
+              {% else %}
+              Próximo beneficio: {{ next_reward.title }}
+              {% endif %}
+            </span>
+            <span class="font-mono-tabular text-neutral-400 shrink-0">
+              {{ [active_client.points, next_reward.points_cost] | min | num }} / {{ next_reward.points_cost | num }} pts
+            </span>
+          </div>
+          <div class="h-2 w-full bg-white/10 rounded-full overflow-hidden">
+            <div class="h-full bg-emerald-400 rounded-full transition-all duration-300" style="width: {{ progress_pct }}%"></div>
+          </div>
+        </div>
+        {% endif %}
+      </div>
+
+      <div class="lg:col-span-5 bg-white border border-neutral-200 rounded-xl p-6 flex flex-col justify-between">
+        <div class="space-y-4">
+          <div>
+            <h2 class="text-base font-bold text-[#111214]">Datos de tu perfil</h2>
+            <p class="text-xs text-neutral-500 mt-0.5">Información registrada en el laboratorio LoyalSystem.</p>
+          </div>
+
+          <div class="divide-y divide-neutral-200 text-xs border-t border-b border-neutral-200">
+            <div class="py-2.5 flex justify-between gap-4">
+              <span class="text-neutral-500">WhatsApp / Teléfono</span>
+              <span class="font-mono-tabular font-semibold text-[#111214]">{{ active_client.phone }}</span>
+            </div>
+            <div class="py-2.5 flex justify-between gap-4">
+              <span class="text-neutral-500">Correo / Documento</span>
+              <span class="font-medium text-[#111214] text-right truncate">{{ active_client.email_or_doc or 'No registrado' }}</span>
+            </div>
+            <div class="py-2.5 flex justify-between gap-4">
+              <span class="text-neutral-500">Miembro desde</span>
+              <span class="font-mono-tabular font-medium text-[#111214]">{{ active_client.created_at | date_short }}</span>
+            </div>
+          </div>
+
+          <div>
+            <p class="text-xs font-semibold text-neutral-500">Equipo y notas técnicas</p>
+            <p class="text-xs text-neutral-700 mt-1 leading-relaxed bg-[#F7F8FA] border border-neutral-200 rounded-lg p-3">
+              {{ active_client.notes or 'Sin equipo registrado aún.' }}
+            </p>
+          </div>
+        </div>
+
+        <p class="mt-5 text-xs text-neutral-600">
+          Garantía directa en laboratorio y respaldo de puntos sin vencimiento.
+        </p>
+      </div>
+    </section>
+
+    <!-- Sección 2: Recompensas -->
+    <section id="recompensas" class="scroll-mt-20 bg-white border border-neutral-200 rounded-xl p-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-5 border-b border-neutral-200">
+        <div>
+          <h2 class="text-lg font-bold text-[#111214]">Recompensas y beneficios disponibles</h2>
+          <p class="text-xs text-neutral-500 mt-0.5">Canjea tus puntos y presenta el código generado en LoyalSystem.</p>
+        </div>
+        <span class="text-xs font-mono-tabular font-semibold text-[#111214]">
+          Saldo disponible: {{ active_client.points | num }} pts
+        </span>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 pt-5">
+        {% for reward in rewards %}
+        {% set can_redeem = active_client.points >= reward.points_cost %}
+        <div class="p-4 rounded-xl border flex flex-col justify-between gap-4 {% if can_redeem %}border-neutral-300 bg-white{% else %}border-neutral-200 bg-[#F7F8FA]/70{% endif %}">
+          <div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-semibold {% if can_redeem %}text-emerald-700{% else %}text-neutral-400{% endif %}">
+                {{ 'Disponible' if can_redeem else 'Por desbloquear' }}
+              </span>
+              <span class="font-mono-tabular text-xs font-bold text-[#111214]">{{ reward.points_cost | num }} pts</span>
+            </div>
+            <h3 class="text-sm font-bold text-[#111214] mt-2">{{ reward.title }}</h3>
+            <p class="text-xs text-neutral-600 mt-1 leading-relaxed">{{ reward.description }}</p>
+          </div>
+
+          {% if can_redeem %}
+          <button
+            type="button"
+            data-modal-open="portal-redeem-modal"
+            data-reward-id="{{ reward.id }}"
+            data-reward-title="{{ reward.title }}"
+            data-reward-cost="{{ reward.points_cost }}"
+            data-client-points="{{ active_client.points }}"
+            class="w-full py-2 px-3 text-xs font-semibold text-white bg-[#111214] rounded-lg hover:bg-neutral-800 transition-colors"
+          >
+            Canjear por {{ reward.points_cost | num }} pts
+          </button>
+          {% else %}
+          <div class="w-full py-2 px-3 text-xs font-medium text-neutral-500 bg-neutral-100 rounded-lg text-center font-mono-tabular">
+            Te faltan {{ (reward.points_cost - active_client.points) | num }} pts
+          </div>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+
+    <!-- Sección 3: Servicios para solicitar -->
+    <section id="servicios-cliente" class="scroll-mt-20 space-y-4">
+      <div>
+        <h2 class="text-lg font-bold text-[#111214]">Servicios LoyalSystem — Suma más puntos</h2>
+        <p class="text-xs text-neutral-500 mt-0.5">Solicita atención técnica y acumula puntos en tu cuenta.</p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {% for svc in services %}
+        <div class="bg-white border border-neutral-200 rounded-xl p-5 flex flex-col justify-between">
+          <div>
+            <div class="flex items-start justify-between gap-3">
+              <div class="w-9 h-9 rounded-lg bg-[#111214] text-white flex items-center justify-center shrink-0">
+                {{ service_icon(svc.icon_key) }}
+              </div>
+              <span class="font-mono-tabular text-xs font-bold text-emerald-700">Ganas +{{ svc.suggested_points | num }} pts</span>
+            </div>
+            <h3 class="text-sm font-bold text-[#111214] mt-3">{{ svc.name }}</h3>
+            <p class="text-xs text-neutral-600 mt-1.5 leading-relaxed">{{ svc.description }}</p>
+            <p class="text-[11px] text-neutral-500 mt-2">{{ svc.warranty_note }}</p>
+          </div>
+          <div class="mt-4 pt-3.5 border-t border-neutral-200 flex items-center justify-between gap-2">
+            <span class="text-xs font-mono-tabular font-semibold text-[#111214]">Desde {{ svc.suggested_price | currency }}</span>
+            <button
+              type="button"
+              data-modal-open="portal-request-modal"
+              data-service-id="{{ svc.id }}"
+              data-service-name="{{ svc.name }}"
+              class="px-3 py-1.5 text-xs font-semibold text-[#111214] bg-white border border-neutral-300 rounded-lg hover:bg-neutral-50 transition-colors whitespace-nowrap"
+            >
+              Solicitar servicio
+            </button>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+
+    <!-- Sección 4: Mis Solicitudes + Mi Historial con códigos de canje -->
+    <section id="mi-historial" class="scroll-mt-20 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div class="lg:col-span-5 bg-white border border-neutral-200 rounded-xl overflow-hidden">
+        <div class="px-5 py-4 border-b border-neutral-200">
+          <h2 class="text-base font-bold text-[#111214]">Mis solicitudes al laboratorio</h2>
+          <p class="text-xs text-neutral-500 mt-0.5">Seguimiento actualizado de tus equipos y servicios.</p>
+        </div>
+        {% if not client_requests %}
+        <div class="p-6 text-center text-xs text-neutral-500">
+          No tienes solicitudes enviadas todavía.
+        </div>
+        {% else %}
+        <div class="divide-y divide-neutral-200">
+          {% for req in client_requests %}
+          <div class="p-4 flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <p class="text-sm font-semibold text-[#111214]">{{ req.service_name }}</p>
+              <p class="text-xs text-neutral-600 mt-0.5">{{ req.notes }}</p>
+              <p class="text-[11px] font-mono-tabular text-neutral-400 mt-1">
+                {{ req.created_at | datetime }}{% if req.device_info %} · {{ req.device_info }}{% endif %}
+              </p>
+            </div>
+            <div class="shrink-0">{{ status_badge(req.status) }}</div>
+          </div>
+          {% endfor %}
+        </div>
+        {% endif %}
+      </div>
+
+      <div class="lg:col-span-7 bg-white border border-neutral-200 rounded-xl overflow-hidden">
+        <div class="px-5 py-4 border-b border-neutral-200 flex items-center justify-between">
+          <div>
+            <h2 class="text-base font-bold text-[#111214]">Mi historial de puntos y comprobantes</h2>
+            <p class="text-xs text-neutral-500 mt-0.5">Detalle de puntos acumulados, ajustes y códigos de canje.</p>
+          </div>
+          <span class="text-xs font-mono-tabular text-neutral-500">{{ client_transactions | length }} movimientos</span>
+        </div>
+        {% if not client_transactions %}
+        <div class="p-8 text-center text-xs text-neutral-500">Aún no registras movimientos de puntos.</div>
+        {% else %}
+        <div class="divide-y divide-neutral-200">
+          {% for tx in client_transactions %}
+          {% set is_positive = (tx.type == 'earned') or (tx.type == 'adjustment' and tx.points > 0) %}
+          <div class="p-4 flex items-start justify-between gap-4">
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                <p class="text-sm font-semibold text-[#111214]">{{ tx.service_name }}</p>
+                {% if tx.voucher_code %}
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-mono-tabular font-semibold {% if tx.voucher_status == 'Pendiente' %}bg-amber-50 text-amber-800 border border-amber-200{% else %}bg-neutral-100 text-neutral-700{% endif %}">
+                  {{ tx.voucher_code }} · {{ tx.voucher_status }}
+                </span>
+                {% endif %}
+              </div>
+              <p class="text-xs text-neutral-600 mt-0.5">{{ tx.reason }}</p>
+              <p class="text-[11px] font-mono-tabular text-neutral-400 mt-1">
+                {{ tx.created_at | datetime }}
+                {% if tx.device_info %} · {{ tx.device_info }}{% endif %}
+                {% if tx.amount_cop %} · {{ tx.amount_cop | currency }}{% endif %}
+              </p>
+            </div>
+            <div class="text-right shrink-0">
+              <p class="font-mono-tabular text-sm font-bold {% if is_positive %}text-emerald-700{% else %}text-amber-700{% endif %}">
+                {% if tx.type == 'earned' %}+{{ tx.points | num }}{% elif tx.type == 'redeemed' %}-{{ tx.points | num }}{% else %}{{ '+' if tx.points > 0 else '' }}{{ tx.points | num }}{% endif %} pts
+              </p>
+              <p class="text-[11px] font-mono-tabular text-neutral-400 mt-0.5">Saldo: {{ tx.balance_after | num }}</p>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        {% endif %}
+      </div>
+    </section>
+
+    <!-- Modal accesible de confirmación de canje -->
+    <div id="portal-redeem-modal" hidden class="modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-[2px] p-4" role="dialog" aria-modal="true" aria-labelledby="portal-redeem-heading">
+      <form method="post" action="/portal/redeem" class="bg-white border border-neutral-200 rounded-xl w-full max-w-md p-6 space-y-4 shadow-xl">
+        <input type="hidden" id="portal-redeem-reward-id" name="reward_id" value="" />
+        <h3 id="portal-redeem-heading" class="text-lg font-bold text-[#111214]">Confirmar canje de recompensa</h3>
+        <p class="text-sm text-neutral-600 leading-relaxed">
+          Vas a canjear <strong id="portal-redeem-title" class="text-[#111214]"></strong> por
+          <strong id="portal-redeem-cost" class="font-mono-tabular text-[#111214]"></strong>.
+          Se generará un código <code class="font-mono-tabular">LS-XXXXXX</code> para presentar en LoyalSystem.
+        </p>
+        <div class="p-3.5 rounded-lg bg-[#F7F8FA] border border-neutral-200 flex items-center justify-between text-xs">
+          <span class="text-neutral-600">Saldo después del canje</span>
+          <span id="portal-redeem-remaining" class="font-mono-tabular font-bold text-[#111214]"></span>
+        </div>
+        <div class="flex items-center justify-end gap-2.5 pt-2">
+          <button type="button" data-modal-close class="px-4 py-2 text-xs font-medium text-neutral-700 bg-white border border-neutral-300 rounded-lg hover:bg-neutral-50">Cancelar</button>
+          <button type="submit" class="px-4 py-2 text-xs font-semibold text-white bg-[#111214] rounded-lg hover:bg-neutral-800">Confirmar canje ahora</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Modal accesible de solicitud de servicio -->
+    <div id="portal-request-modal" hidden class="modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-[2px] p-4" role="dialog" aria-modal="true" aria-labelledby="portal-req-heading">
+      <form method="post" action="/portal/requests" class="bg-white border border-neutral-200 rounded-xl w-full max-w-md p-6 space-y-4 shadow-xl">
+        <input type="hidden" id="portal-req-service-id" name="service_id" value="" />
+        <div>
+          <h3 id="portal-req-heading" class="text-lg font-bold text-[#111214]">Solicitar servicio en LoyalSystem</h3>
+          <p id="portal-req-service-name" class="text-xs text-neutral-500 mt-0.5"></p>
+        </div>
+        <div>
+          <label for="portal-req-device" class="block text-xs font-semibold text-neutral-700 mb-1.5">Modelo de tu equipo o referencia</label>
+          <input id="portal-req-device" name="device_info" type="text" placeholder="Ej. HP ProBook 450 / Disco externo WD" class="w-full px-3.5 py-2 text-sm bg-white border border-neutral-300 rounded-lg text-[#111214]" />
+        </div>
+        <div>
+          <label for="portal-req-notes" class="block text-xs font-semibold text-neutral-700 mb-1.5">¿Qué necesita tu equipo? <span class="text-red-600">*</span></label>
+          <textarea id="portal-req-notes" name="notes" rows="3" required minlength="3" placeholder="Ej. Se calienta al abrir varios programas o necesito instalar SSD y Office." class="w-full px-3.5 py-2 text-sm bg-white border border-neutral-300 rounded-lg text-[#111214] resize-none"></textarea>
+        </div>
+        <div class="flex items-center justify-end gap-2.5 pt-2">
+          <button type="button" data-modal-close class="px-4 py-2 text-xs font-medium text-neutral-700 bg-white border border-neutral-300 rounded-lg hover:bg-neutral-50">Cancelar</button>
+          <button type="submit" class="px-4 py-2 text-xs font-semibold text-white bg-[#111214] rounded-lg hover:bg-neutral-800">Enviar solicitud</button>
+        </div>
+      </form>
+    </div>
+    {% endif %}
+  </main>
+</div>
+{% endblock %}

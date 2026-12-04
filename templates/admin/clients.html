@@ -1,0 +1,169 @@
+{% extends "admin/layout.html" %}
+
+{% block title %}Directorio de Clientes — LoyalSystem{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-bold text-[#111214] tracking-tight">Directorio de clientes y saldos</h1>
+      <p class="text-sm text-neutral-600 mt-1">
+        Busca por nombre, teléfono, documento o notas de equipo ({{ listing.total | num }} resultados).
+      </p>
+    </div>
+    <button
+      type="button"
+      data-modal-open="client-modal"
+      class="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-[#111214] rounded-lg hover:bg-neutral-800 transition-colors whitespace-nowrap self-start sm:self-auto"
+    >
+      + Registrar nuevo cliente
+    </button>
+  </div>
+
+  <!-- Búsqueda, filtro por tipo y ordenamiento -->
+  <form method="get" action="/admin/clients" class="bg-white border border-neutral-200 rounded-xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+    <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 flex-1">
+      <input
+        type="text"
+        name="q"
+        value="{{ search_query }}"
+        placeholder="Buscar por nombre, WhatsApp, portátil..."
+        class="flex-1 px-3.5 py-2 text-sm bg-white border border-neutral-300 rounded-lg text-[#111214] placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-[#111214]/15"
+      />
+      <select name="client_type" aria-label="Filtrar por tipo de cliente" class="px-3 py-2 text-xs font-medium bg-white border border-neutral-300 rounded-lg text-[#111214]">
+        {% for opt in filter_options %}
+        <option value="{{ opt }}" {% if opt == client_type_filter %}selected{% endif %}>Tipo: {{ opt }}</option>
+        {% endfor %}
+      </select>
+      <select name="sort" aria-label="Ordenar clientes" class="px-3 py-2 text-xs font-medium bg-white border border-neutral-300 rounded-lg text-[#111214]">
+        <option value="recent" {% if sort_by == 'recent' %}selected{% endif %}>Actividad reciente</option>
+        <option value="points_desc" {% if sort_by == 'points_desc' %}selected{% endif %}>Mayor saldo de puntos</option>
+        <option value="points_asc" {% if sort_by == 'points_asc' %}selected{% endif %}>Menor saldo de puntos</option>
+        <option value="name_asc" {% if sort_by == 'name_asc' %}selected{% endif %}>Nombre (A–Z)</option>
+      </select>
+    </div>
+    <div class="flex items-center gap-2">
+      <button type="submit" class="px-4 py-2 text-xs font-semibold text-white bg-[#111214] rounded-lg hover:bg-neutral-800">Filtrar</button>
+      {% if search_query or client_type_filter != 'Todos' or sort_by != 'recent' %}
+      <a href="/admin/clients" class="px-3 py-2 text-xs font-medium text-neutral-600 bg-neutral-100 hover:bg-neutral-200 rounded-lg">Limpiar</a>
+      {% endif %}
+    </div>
+  </form>
+
+  {% if not listing['items'] %}
+  <div class="bg-white border border-neutral-200 rounded-xl p-12 text-center">
+    <p class="text-base font-semibold text-[#111214]">Ningún cliente coincide con los filtros actuales</p>
+    <p class="text-sm text-neutral-500 mt-1">Prueba limpiando la búsqueda o registra un nuevo cliente.</p>
+    <div class="mt-4 flex items-center justify-center gap-3">
+      <a href="/admin/clients" class="px-4 py-2 text-xs font-medium text-neutral-700 bg-white border border-neutral-300 rounded-lg">Ver todos</a>
+      <button type="button" data-modal-open="client-modal" class="px-4 py-2 text-xs font-semibold text-white bg-[#111214] rounded-lg">Registrar cliente</button>
+    </div>
+  </div>
+  {% else %}
+  <div class="bg-white border border-neutral-200 rounded-xl overflow-hidden">
+    <!-- Tabla Desktop -->
+    <div class="hidden md:block overflow-x-auto">
+      <table class="w-full text-left border-collapse">
+        <thead>
+          <tr class="border-b border-neutral-200 bg-[#F7F8FA] text-[11px] font-semibold text-neutral-500">
+            <th class="py-3 px-5">Cliente</th>
+            <th class="py-3 px-4">Contacto</th>
+            <th class="py-3 px-4">Notas / Equipo</th>
+            <th class="py-3 px-4 text-right">Saldo actual</th>
+            <th class="py-3 px-4 text-right">Última actividad</th>
+            <th class="py-3 px-5 text-right">Acciones rápidas</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-neutral-200 text-sm">
+          {% for client in listing['items'] %}
+          <tr class="hover:bg-neutral-50/80 transition-colors">
+            <td class="py-3.5 px-5">
+              <a href="/admin/clients/{{ client.id }}" class="group">
+                <p class="text-sm font-semibold text-[#111214] group-hover:underline">{{ client.full_name }}</p>
+                <p class="text-xs text-neutral-500 mt-0.5">{{ client.client_type }}</p>
+              </a>
+            </td>
+            <td class="py-3.5 px-4">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-mono-tabular text-[#111214]">{{ client.phone }}</span>
+                <a
+                  href="{{ client.phone | wa_url('Hola ' ~ client.full_name ~ ', te saludamos de LoyalSystem. Tu saldo actual es de ' ~ (client.points | num) ~ ' puntos.') }}"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title="Enviar saldo por WhatsApp"
+                  class="text-[11px] font-semibold text-emerald-700 hover:underline"
+                >
+                  WA
+                </a>
+              </div>
+              {% if client.email_or_doc %}
+              <p class="text-xs text-neutral-500 truncate max-w-[190px] mt-0.5">{{ client.email_or_doc }}</p>
+              {% endif %}
+            </td>
+            <td class="py-3.5 px-4 max-w-xs">
+              <p class="text-xs text-neutral-600 line-clamp-2">{{ client.notes or 'Sin notas registradas' }}</p>
+            </td>
+            <td class="py-3.5 px-4 text-right whitespace-nowrap">
+              <span class="font-mono-tabular text-sm font-bold text-[#111214]">{{ client.points | num }} pts</span>
+            </td>
+            <td class="py-3.5 px-4 text-right text-xs font-mono-tabular text-neutral-500 whitespace-nowrap">
+              {{ client.last_activity_at | date_short }}
+            </td>
+            <td class="py-3.5 px-5 text-right whitespace-nowrap">
+              <div class="inline-flex items-center gap-1.5">
+                <button type="button" data-modal-open="service-modal" data-client-id="{{ client.id }}" class="px-2.5 py-1.5 text-xs font-semibold text-white bg-[#111214] rounded-md hover:bg-neutral-800">
+                  + Servicio
+                </button>
+                <button type="button" data-modal-open="redeem-modal" data-client-id="{{ client.id }}" {% if client.points <= 0 %}disabled{% endif %} class="px-2.5 py-1.5 text-xs font-semibold text-[#111214] bg-white border border-neutral-300 rounded-md hover:bg-neutral-50 disabled:opacity-40">
+                  Canjear
+                </button>
+                <a href="/admin/clients/{{ client.id }}" class="px-2.5 py-1.5 text-xs font-medium text-neutral-700 bg-neutral-100 hover:bg-neutral-200 rounded-md">
+                  Ficha
+                </a>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Tarjetas Móvil -->
+    <div class="md:hidden divide-y divide-neutral-200">
+      {% for client in listing['items'] %}
+      <div class="p-4 space-y-3">
+        <div class="flex items-start justify-between gap-3">
+          <a href="/admin/clients/{{ client.id }}" class="min-w-0">
+            <p class="text-sm font-bold text-[#111214] truncate">{{ client.full_name }}</p>
+            <p class="text-xs text-neutral-500 mt-0.5">{{ client.client_type }} · <span class="font-mono-tabular">{{ client.phone }}</span></p>
+          </a>
+          <p class="font-mono-tabular text-base font-bold text-[#111214] shrink-0">{{ client.points | num }} pts</p>
+        </div>
+        {% if client.notes %}<p class="text-xs text-neutral-600">{{ client.notes }}</p>{% endif %}
+        <div class="flex items-center gap-2 pt-1">
+          <button type="button" data-modal-open="service-modal" data-client-id="{{ client.id }}" class="flex-1 py-2 text-xs font-semibold text-white bg-[#111214] rounded-lg">+ Servicio</button>
+          <button type="button" data-modal-open="redeem-modal" data-client-id="{{ client.id }}" {% if client.points <= 0 %}disabled{% endif %} class="flex-1 py-2 text-xs font-semibold text-[#111214] bg-white border border-neutral-300 rounded-lg disabled:opacity-40">Canjear</button>
+          <a href="/admin/clients/{{ client.id }}" class="px-3 py-2 text-xs font-medium text-neutral-700 bg-neutral-100 rounded-lg">Ficha</a>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+
+    <!-- Paginación -->
+    {% if listing.total_pages > 1 %}
+    <div class="px-5 py-3.5 border-t border-neutral-200 bg-[#F7F8FA] flex items-center justify-between text-xs">
+      <span class="text-neutral-500 font-mono-tabular">Página {{ listing.page }} de {{ listing.total_pages }}</span>
+      <div class="flex items-center gap-2">
+        {% if listing.page > 1 %}
+        <a href="/admin/clients?q={{ search_query }}&client_type={{ client_type_filter }}&sort={{ sort_by }}&page={{ listing.page - 1 }}" class="px-3 py-1.5 font-medium text-[#111214] bg-white border border-neutral-300 rounded-md hover:bg-neutral-50">Anterior</a>
+        {% endif %}
+        {% if listing.page < listing.total_pages %}
+        <a href="/admin/clients?q={{ search_query }}&client_type={{ client_type_filter }}&sort={{ sort_by }}&page={{ listing.page + 1 }}" class="px-3 py-1.5 font-medium text-[#111214] bg-white border border-neutral-300 rounded-md hover:bg-neutral-50">Siguiente</a>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

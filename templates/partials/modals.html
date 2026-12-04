@@ -1,0 +1,303 @@
+<!-- Metadatos para cálculos en vivo en modales -->
+<div
+  id="loyalsystem-meta"
+  hidden
+  data-services="{{ services_json }}"
+  data-config="{{ config_json }}"
+></div>
+
+<!-- MODAL 1: Nuevo Cliente -->
+<div
+  id="client-modal"
+  hidden
+  class="modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-[2px] p-4"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="client-modal-title"
+>
+  <div class="bg-white border border-neutral-200 rounded-xl w-full max-w-lg max-h-[92vh] overflow-y-auto shadow-xl">
+    <div class="flex items-center justify-between px-6 py-4 border-b border-neutral-200 sticky top-0 bg-white">
+      <div>
+        <h2 id="client-modal-title" class="text-lg font-semibold text-[#111214]">
+          Registrar nuevo cliente
+        </h2>
+        <p class="text-xs text-neutral-500 mt-0.5">
+          Crea el perfil en LoyalSystem para acumular y redimir puntos.
+        </p>
+      </div>
+      <button type="button" data-modal-close aria-label="Cerrar ventana" class="p-2 text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100 rounded-lg">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+      </button>
+    </div>
+
+    <form method="post" action="/admin/clients" class="p-6 space-y-4">
+      <input type="hidden" name="return_to" value="{{ request.url.path }}" />
+
+      <div>
+        <label for="new-client-name" class="block text-xs font-semibold text-neutral-700 mb-1.5">
+          Nombre completo o Razón social <span class="text-red-600">*</span>
+        </label>
+        <input id="new-client-name" name="full_name" type="text" required minlength="3" placeholder="Ej. María Fernanda Torres" class="w-full px-3.5 py-2.5 text-sm bg-white border border-neutral-300 rounded-lg text-[#111214] focus:outline-none focus:ring-2 focus:ring-[#111214]/15" />
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label for="new-client-phone" class="block text-xs font-semibold text-neutral-700 mb-1.5">
+            Teléfono / WhatsApp <span class="text-red-600">*</span>
+          </label>
+          <input id="new-client-phone" name="phone" type="tel" required minlength="7" placeholder="+57 300 000 0000" class="w-full px-3.5 py-2.5 text-sm font-mono-tabular bg-white border border-neutral-300 rounded-lg text-[#111214] focus:outline-none focus:ring-2 focus:ring-[#111214]/15" />
+        </div>
+        <div>
+          <label for="new-client-type" class="block text-xs font-semibold text-neutral-700 mb-1.5">Tipo de cliente</label>
+          <select id="new-client-type" name="client_type" class="w-full px-3.5 py-2.5 text-sm bg-white border border-neutral-300 rounded-lg text-[#111214]">
+            {% for ct in client_types %}
+            <option value="{{ ct }}">{{ ct }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <div>
+        <label for="new-client-doc" class="block text-xs font-semibold text-neutral-700 mb-1.5">
+          Correo electrónico o Identificación (CC / NIT)
+        </label>
+        <input id="new-client-doc" name="email_or_doc" type="text" placeholder="cliente@correo.com · CC 1.098.xxx.xxx" class="w-full px-3.5 py-2.5 text-sm bg-white border border-neutral-300 rounded-lg text-[#111214]" />
+      </div>
+
+      <div>
+        <label for="new-client-notes" class="block text-xs font-semibold text-neutral-700 mb-1.5">
+          Notas técnicas / Equipo habitual
+        </label>
+        <textarea id="new-client-notes" name="notes" rows="3" placeholder="Ej. Portátil HP ProBook 450 · Solicita repotenciación SSD o renovación de Office." class="w-full px-3.5 py-2.5 text-sm bg-white border border-neutral-300 rounded-lg text-[#111214] resize-none"></textarea>
+      </div>
+
+      <div>
+        <label for="new-client-points" class="block text-xs font-semibold text-neutral-700 mb-1.5">
+          Puntos de bienvenida iniciales (opcional)
+        </label>
+        <input id="new-client-points" name="initial_points" type="number" min="0" step="10" value="0" class="w-full px-3.5 py-2.5 text-sm font-mono-tabular bg-white border border-neutral-300 rounded-lg text-[#111214]" />
+      </div>
+
+      <div class="flex items-center justify-end gap-3 pt-4 border-t border-neutral-200">
+        <button type="button" data-modal-close class="px-4 py-2 text-sm font-medium text-neutral-700 bg-white border border-neutral-300 rounded-lg hover:bg-neutral-50">Cancelar</button>
+        <button type="submit" class="px-5 py-2 text-sm font-semibold text-white bg-[#111214] rounded-lg hover:bg-neutral-800">Registrar cliente</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL 2: Registrar Servicio y Sumar Puntos -->
+<div
+  id="service-modal"
+  hidden
+  class="modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-[2px] p-4"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="service-modal-title"
+>
+  <div class="bg-white border border-neutral-200 rounded-xl w-full max-w-xl max-h-[92vh] overflow-y-auto shadow-xl">
+    <div class="flex items-center justify-between px-6 py-4 border-b border-neutral-200 sticky top-0 bg-white z-10">
+      <div>
+        <h2 id="service-modal-title" class="text-lg font-semibold text-[#111214]">
+          Registrar servicio y sumar puntos
+        </h2>
+        <p class="text-xs text-neutral-500 mt-0.5">
+          Regla activa:
+          {% if config.mode == 'fixed' %}Puntos fijos por servicio{% elif config.mode == 'amount' %}1 pt por cada {{ config.amount_per_point | currency }}{% else %}Base del servicio + 50% bono según monto{% endif %}
+        </p>
+      </div>
+      <button type="button" data-modal-close aria-label="Cerrar ventana" class="p-2 text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100 rounded-lg">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+      </button>
+    </div>
+
+    <form method="post" action="/admin/services/record" class="p-6 space-y-4">
+      <input type="hidden" name="return_to" value="{{ request.url.path }}" />
+      <input type="hidden" id="svc-request-id" name="request_id" value="" />
+
+      {% if not modal_clients %}
+      <div class="p-4 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-800">
+        No hay clientes registrados todavía. Registra primero un cliente antes de asignar un servicio.
+      </div>
+      {% else %}
+      <div>
+        <label for="svc-client" class="block text-xs font-semibold text-neutral-700 mb-1.5">
+          Cliente <span class="text-red-600">*</span>
+        </label>
+        <select id="svc-client" name="client_id" required class="w-full px-3.5 py-2.5 text-sm bg-white border border-neutral-300 rounded-lg text-[#111214]">
+          {% for c in modal_clients %}
+          <option value="{{ c.id }}" data-points="{{ c.points }}" data-name="{{ c.full_name }}">
+            {{ c.full_name }} — Saldo actual: {{ c.points | num }} pts
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div>
+        <label for="svc-category" class="block text-xs font-semibold text-neutral-700 mb-1.5">
+          Línea de servicio LoyalSystem <span class="text-red-600">*</span>
+        </label>
+        <select id="svc-category" name="service_id" required class="w-full px-3.5 py-2.5 text-sm bg-white border border-neutral-300 rounded-lg text-[#111214]">
+          {% for svc in modal_services %}
+          <option value="{{ svc.id }}">{{ svc.name }}</option>
+          {% endfor %}
+        </select>
+        <p id="svc-description" class="text-xs text-neutral-500 mt-1.5">
+          {% if modal_services %}{{ modal_services[0].description }}{% endif %}
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label for="svc-amount" class="block text-xs font-semibold text-neutral-700 mb-1.5">
+            Valor del servicio / compra (COP)
+          </label>
+          <input id="svc-amount" name="amount_cop" type="number" min="0" step="5000" value="{% if modal_services %}{{ modal_services[0].suggested_price }}{% else %}90000{% endif %}" class="w-full px-3.5 py-2.5 text-sm font-mono-tabular bg-white border border-neutral-300 rounded-lg text-[#111214]" />
+        </div>
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="svc-points" class="text-xs font-semibold text-neutral-700">
+              Puntos a asignar <span class="text-red-600">*</span>
+            </label>
+            <button type="button" id="svc-manual-toggle" data-manual="false" class="text-xs font-medium text-blue-700 hover:underline">
+              Ajustar manual
+            </button>
+          </div>
+          <input id="svc-points" name="points_to_add" type="number" min="1" step="1" readonly value="{% if modal_services %}{{ modal_services[0].suggested_points }}{% else %}150{% endif %}" class="w-full px-3.5 py-2.5 text-sm font-mono-tabular font-semibold border rounded-lg bg-neutral-50 border-neutral-200 text-emerald-700" required />
+        </div>
+      </div>
+
+      <div>
+        <label for="svc-device" class="block text-xs font-semibold text-neutral-700 mb-1.5">
+          Equipo o referencia (opcional)
+        </label>
+        <input id="svc-device" name="device_info" type="text" placeholder="Ej. Portátil HP ProBook 450 · SSD Kingston NV2 1TB" class="w-full px-3.5 py-2.5 text-sm bg-white border border-neutral-300 rounded-lg text-[#111214]" />
+      </div>
+
+      <div>
+        <label for="svc-reason" class="block text-xs font-semibold text-neutral-700 mb-1.5">
+          Detalle del trabajo realizado <span class="text-red-600">*</span>
+        </label>
+        <textarea id="svc-reason" name="reason" rows="2" required minlength="3" placeholder="Ej. Cambio de pasta térmica, limpieza de disipador y activación de Office 1 año." class="w-full px-3.5 py-2.5 text-sm bg-white border border-neutral-300 rounded-lg text-[#111214] resize-none"></textarea>
+      </div>
+
+      <div class="p-3.5 rounded-lg bg-[#F7F8FA] border border-neutral-200 flex items-center justify-between text-xs">
+        <span class="text-neutral-600">
+          Nuevo saldo proyectado para <strong id="svc-preview-client" class="text-[#111214]">{{ modal_clients[0].full_name }}</strong>:
+        </span>
+        <span id="svc-preview-balance" class="font-mono-tabular font-semibold text-emerald-700 text-sm">—</span>
+      </div>
+      {% endif %}
+
+      <div class="flex items-center justify-end gap-3 pt-4 border-t border-neutral-200">
+        <button type="button" data-modal-close class="px-4 py-2 text-sm font-medium text-neutral-700 bg-white border border-neutral-300 rounded-lg hover:bg-neutral-50">Cancelar</button>
+        <button type="submit" {% if not modal_clients %}disabled{% endif %} class="px-5 py-2 text-sm font-semibold text-white bg-[#111214] rounded-lg hover:bg-neutral-800 disabled:opacity-40">
+          Confirmar y sumar puntos
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL 3: Canjear / Redimir Puntos -->
+<div
+  id="redeem-modal"
+  hidden
+  class="modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-[2px] p-4"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="redeem-modal-title"
+>
+  <div class="bg-white border border-neutral-200 rounded-xl w-full max-w-xl max-h-[92vh] overflow-y-auto shadow-xl">
+    <div class="flex items-center justify-between px-6 py-4 border-b border-neutral-200 sticky top-0 bg-white z-10">
+      <div>
+        <h2 id="redeem-modal-title" class="text-lg font-semibold text-[#111214]">Canjear / Redimir puntos</h2>
+        <p class="text-xs text-neutral-500 mt-0.5">Aplica beneficios o descuentos generando código de comprobante.</p>
+      </div>
+      <button type="button" data-modal-close aria-label="Cerrar ventana" class="p-2 text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100 rounded-lg">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+      </button>
+    </div>
+
+    <form method="post" action="/admin/points/redeem" class="p-6 space-y-4">
+      <input type="hidden" name="return_to" value="{{ request.url.path }}" />
+      <input type="hidden" id="redeem-reward-id" name="reward_id" value="custom" />
+
+      {% if not modal_clients %}
+      <div class="p-4 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-800">
+        No hay clientes registrados para redimir puntos.
+      </div>
+      {% else %}
+      <div>
+        <label for="redeem-client" class="block text-xs font-semibold text-neutral-700 mb-1.5">Cliente <span class="text-red-600">*</span></label>
+        <select id="redeem-client" name="client_id" required class="w-full px-3.5 py-2.5 text-sm bg-white border border-neutral-300 rounded-lg text-[#111214]">
+          {% for c in modal_clients %}
+          <option value="{{ c.id }}" data-points="{{ c.points }}">
+            {{ c.full_name }} — Disponible: {{ c.points | num }} pts
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="p-3.5 rounded-lg bg-[#F7F8FA] border border-neutral-200 flex items-center justify-between">
+        <span class="text-xs text-neutral-600">Saldo disponible actual</span>
+        <span id="redeem-available" class="font-mono-tabular text-base font-bold text-[#111214]">{{ modal_clients[0].points | num }} pts</span>
+      </div>
+
+      <div>
+        <p class="text-xs font-semibold text-neutral-700 mb-2">Beneficio sugerido o canje personalizado</p>
+        <div class="grid grid-cols-1 gap-2">
+          {% for reward in modal_rewards %}
+          <button
+            type="button"
+            data-redeem-preset="{{ reward.id }}"
+            data-cost="{{ reward.points_cost }}"
+            data-title="{{ reward.title }}"
+            class="w-full text-left p-3 rounded-lg border border-neutral-200 hover:border-neutral-300 bg-white transition-colors flex items-center justify-between gap-3"
+          >
+            <div class="min-w-0">
+              <p class="text-sm font-medium text-[#111214] truncate">{{ reward.title }}</p>
+              <p class="text-xs text-neutral-500 mt-0.5 truncate">{{ reward.description }}</p>
+            </div>
+            <span class="font-mono-tabular text-xs font-semibold text-[#111214] shrink-0">{{ reward.points_cost | num }} pts</span>
+          </button>
+          {% endfor %}
+          <button
+            type="button"
+            data-redeem-preset="custom"
+            data-cost="0"
+            class="w-full text-left p-3 rounded-lg border border-[#111214] bg-neutral-50 transition-colors"
+          >
+            <p class="text-sm font-medium text-[#111214]">Descuento o canje personalizado</p>
+            <p class="text-xs text-neutral-500 mt-0.5">Define manualmente la cantidad de puntos y el concepto.</p>
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label for="redeem-points" class="block text-xs font-semibold text-neutral-700 mb-1.5">Puntos a descontar <span class="text-red-600">*</span></label>
+          <input id="redeem-points" name="points_to_redeem" type="number" min="1" step="1" value="100" required class="w-full px-3.5 py-2.5 text-sm font-mono-tabular font-semibold bg-white border border-neutral-300 rounded-lg text-[#111214]" />
+          <p id="redeem-warning" hidden class="text-xs text-red-600 mt-1 font-medium"></p>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-neutral-700 mb-1.5">Saldo resultante</label>
+          <div id="redeem-remaining" class="px-3.5 py-2.5 text-sm font-mono-tabular font-semibold bg-neutral-50 border border-neutral-200 rounded-lg text-neutral-800">—</div>
+        </div>
+      </div>
+
+      <div>
+        <label for="redeem-reason" class="block text-xs font-semibold text-neutral-700 mb-1.5">Motivo / Concepto del canje <span class="text-red-600">*</span></label>
+        <textarea id="redeem-reason" name="reason" rows="2" required minlength="3" placeholder="Ej. Descuento en mantenimiento preventivo o activación de Office." class="w-full px-3.5 py-2.5 text-sm bg-white border border-neutral-300 rounded-lg text-[#111214] resize-none"></textarea>
+      </div>
+      {% endif %}
+
+      <div class="flex items-center justify-end gap-3 pt-4 border-t border-neutral-200">
+        <button type="button" data-modal-close class="px-4 py-2 text-sm font-medium text-neutral-700 bg-white border border-neutral-300 rounded-lg hover:bg-neutral-50">Cancelar</button>
+        <button type="submit" id="redeem-submit" {% if not modal_clients %}disabled{% endif %} class="px-5 py-2 text-sm font-semibold text-white bg-[#111214] rounded-lg hover:bg-neutral-800 disabled:opacity-40">
+          Confirmar canje
+        </button>
+      </div>
+    </form>
+  </div>
+</div>

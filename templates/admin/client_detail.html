@@ -1,0 +1,251 @@
+{% extends "admin/layout.html" %}
+{% from "partials/icons.html" import status_badge %}
+
+{% block title %}{{ client.full_name }} — LoyalSystem{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+    <div>
+      <a href="/admin/clients" class="text-xs font-semibold text-neutral-500 hover:text-[#111214]">← Volver al directorio</a>
+      <div class="flex items-center gap-2 text-xs text-neutral-500 mt-2">
+        <span>{{ client.client_type }}</span>
+        <span>·</span>
+        <span>Cliente desde {{ client.created_at | date_short }}</span>
+      </div>
+      <h1 class="text-2xl font-bold text-[#111214] tracking-tight mt-0.5">{{ client.full_name }}</h1>
+      <div class="flex flex-wrap items-center gap-3 mt-1.5 text-xs text-neutral-600">
+        <span class="font-mono-tabular font-semibold text-[#111214]">{{ client.phone }}</span>
+        {% if client.email_or_doc %}<span>· {{ client.email_or_doc }}</span>{% endif %}
+        <a
+          href="{{ client.phone | wa_url('Hola ' ~ client.full_name ~ ', te escribimos del laboratorio LoyalSystem. Actualmente tienes ' ~ (client.points | num) ~ ' puntos acumulados.') }}"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold hover:bg-emerald-100"
+        >
+          Enviar WhatsApp
+        </a>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <button type="button" data-modal-open="service-modal" data-client-id="{{ client.id }}" class="px-3.5 py-2 text-xs font-semibold text-white bg-[#111214] rounded-lg hover:bg-neutral-800">
+        + Registrar servicio
+      </button>
+      <button type="button" data-modal-open="redeem-modal" data-client-id="{{ client.id }}" {% if client.points <= 0 %}disabled{% endif %} class="px-3.5 py-2 text-xs font-semibold text-[#111214] bg-white border border-neutral-300 rounded-lg hover:bg-neutral-50 disabled:opacity-40">
+        Canjear puntos
+      </button>
+      <button type="button" data-modal-open="adjust-modal" class="px-3 py-2 text-xs font-medium text-neutral-700 bg-white border border-neutral-300 rounded-lg hover:bg-neutral-50">
+        Ajuste / Reversión
+      </button>
+      <button type="button" data-modal-open="edit-client-modal" class="px-3 py-2 text-xs font-medium text-neutral-700 bg-white border border-neutral-300 rounded-lg hover:bg-neutral-50">
+        Editar ficha
+      </button>
+      <button type="button" data-modal-open="delete-client-modal" class="px-3 py-2 text-xs font-medium text-red-700 bg-white border border-red-200 rounded-lg hover:bg-red-50">
+        Eliminar
+      </button>
+    </div>
+  </div>
+
+  <!-- Resumen de puntos -->
+  <div class="grid grid-cols-3 bg-white border border-neutral-200 rounded-xl divide-x divide-neutral-200">
+    <div class="p-5">
+      <p class="text-xs text-neutral-500 font-medium">Saldo disponible</p>
+      <p class="text-2xl font-bold font-mono-tabular text-[#111214] mt-1">{{ client.points | num }}</p>
+      <p class="text-[11px] text-neutral-500 mt-0.5">puntos activos</p>
+    </div>
+    <div class="p-5">
+      <p class="text-xs text-neutral-500 font-medium">Total ganado</p>
+      <p class="text-2xl font-semibold font-mono-tabular text-emerald-700 mt-1">+{{ client.total_earned | num }}</p>
+      <p class="text-[11px] text-neutral-500 mt-0.5">histórico</p>
+    </div>
+    <div class="p-5">
+      <p class="text-xs text-neutral-500 font-medium">Total canjeado</p>
+      <p class="text-2xl font-semibold font-mono-tabular text-amber-700 mt-1">-{{ client.total_redeemed | num }}</p>
+      <p class="text-[11px] text-neutral-500 mt-0.5">redenciones</p>
+    </div>
+  </div>
+
+  <!-- Notas técnicas -->
+  <div class="bg-white border border-neutral-200 rounded-xl p-5">
+    <h2 class="text-xs font-semibold text-neutral-500 uppercase tracking-wider">Notas técnicas / Equipos asociados</h2>
+    <p class="text-sm text-neutral-700 mt-2 leading-relaxed">{{ client.notes or 'Sin notas técnicas registradas.' }}</p>
+  </div>
+
+  <!-- Solicitudes + Historial -->
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    <div class="lg:col-span-5 bg-white border border-neutral-200 rounded-xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-neutral-200">
+        <h2 class="text-base font-bold text-[#111214]">Solicitudes de servicio</h2>
+      </div>
+      {% if not client_requests %}
+      <div class="p-6 text-center text-xs text-neutral-500">Sin solicitudes enviadas desde el portal.</div>
+      {% else %}
+      <div class="divide-y divide-neutral-200">
+        {% for req in client_requests %}
+        <div class="p-4 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <p class="text-sm font-semibold text-[#111214]">{{ req.service_name }}</p>
+            {{ status_badge(req.status) }}
+          </div>
+          <p class="text-xs text-neutral-600">{{ req.notes }}</p>
+          <p class="text-[11px] font-mono-tabular text-neutral-400">
+            {{ req.created_at | datetime }}{% if req.device_info %} · {{ req.device_info }}{% endif %}
+          </p>
+          {% if req.status not in ('Completado', 'Cancelado') %}
+          <button
+            type="button"
+            data-modal-open="service-modal"
+            data-client-id="{{ client.id }}"
+            data-service-id="{{ req.service_id }}"
+            data-request-id="{{ req.id }}"
+            data-device-info="{{ req.device_info }}"
+            data-notes="{{ req.notes }}"
+            class="px-3 py-1.5 text-xs font-semibold text-white bg-[#111214] rounded-md hover:bg-neutral-800"
+          >
+            Atender y sumar puntos
+          </button>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+
+    <div class="lg:col-span-7 bg-white border border-neutral-200 rounded-xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-neutral-200 flex items-center justify-between">
+        <h2 class="text-base font-bold text-[#111214]">Historial cronológico de puntos</h2>
+        <span class="text-xs font-mono-tabular text-neutral-500">{{ transactions | length }} movimientos</span>
+      </div>
+      {% if not transactions %}
+      <div class="p-8 text-center text-sm text-neutral-500">Aún no hay movimientos para este cliente.</div>
+      {% else %}
+      <div class="divide-y divide-neutral-200">
+        {% for tx in transactions %}
+        {% set is_positive = (tx.type == 'earned') or (tx.type == 'adjustment' and tx.points > 0) %}
+        <div class="p-4 flex items-start justify-between gap-4">
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <p class="text-sm font-semibold text-[#111214]">{{ tx.service_name }}</p>
+              {% if tx.voucher_code %}
+              <span class="px-2 py-0.5 rounded text-[11px] font-mono-tabular font-semibold {% if tx.voucher_status == 'Pendiente' %}bg-amber-50 text-amber-800 border border-amber-200{% else %}bg-neutral-100 text-neutral-700{% endif %}">
+                {{ tx.voucher_code }} · {{ tx.voucher_status }}
+              </span>
+              {% endif %}
+            </div>
+            <p class="text-xs text-neutral-600 mt-0.5">{{ tx.reason }}</p>
+            <p class="text-[11px] font-mono-tabular text-neutral-400 mt-1">
+              {{ tx.created_at | datetime }}
+              {% if tx.device_info %} · {{ tx.device_info }}{% endif %}
+              {% if tx.amount_cop %} · Valor: {{ tx.amount_cop | currency }}{% endif %}
+              · Por: {{ tx.created_by }}
+            </p>
+            {% if tx.voucher_status == 'Pendiente' %}
+            <form method="post" action="/admin/vouchers/{{ tx.id }}/deliver" class="mt-2">
+              <input type="hidden" name="return_to" value="/admin/clients/{{ client.id }}" />
+              <button type="submit" class="px-2.5 py-1 text-[11px] font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded">
+                Marcar comprobante entregado
+              </button>
+            </form>
+            {% endif %}
+          </div>
+          <div class="text-right shrink-0">
+            <p class="font-mono-tabular text-sm font-bold {% if is_positive %}text-emerald-700{% else %}text-amber-700{% endif %}">
+              {% if tx.type == 'earned' %}+{{ tx.points | num }}{% elif tx.type == 'redeemed' %}-{{ tx.points | num }}{% else %}{{ '+' if tx.points > 0 else '' }}{{ tx.points | num }}{% endif %} pts
+            </p>
+            <p class="text-[11px] font-mono-tabular text-neutral-400 mt-0.5">Saldo: {{ tx.balance_after | num }}</p>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_modals %}
+<!-- Modal Editar Cliente -->
+<div id="edit-client-modal" hidden class="modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-[2px] p-4" role="dialog" aria-modal="true" aria-labelledby="edit-client-title">
+  <div class="bg-white border border-neutral-200 rounded-xl w-full max-w-lg shadow-xl">
+    <div class="flex items-center justify-between px-6 py-4 border-b border-neutral-200">
+      <h2 id="edit-client-title" class="text-lg font-semibold text-[#111214]">Editar ficha de cliente</h2>
+      <button type="button" data-modal-close aria-label="Cerrar" class="p-2 text-neutral-400 hover:text-neutral-700 rounded-lg">✕</button>
+    </div>
+    <form method="post" action="/admin/clients/{{ client.id }}/update" class="p-6 space-y-4">
+      <div>
+        <label class="block text-xs font-semibold text-neutral-700 mb-1.5">Nombre completo *</label>
+        <input name="full_name" type="text" required minlength="3" value="{{ client.full_name }}" class="w-full px-3.5 py-2.5 text-sm border border-neutral-300 rounded-lg" />
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-xs font-semibold text-neutral-700 mb-1.5">Teléfono / WhatsApp *</label>
+          <input name="phone" type="tel" required minlength="7" value="{{ client.phone }}" class="w-full px-3.5 py-2.5 text-sm font-mono-tabular border border-neutral-300 rounded-lg" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-neutral-700 mb-1.5">Tipo de cliente</label>
+          <select name="client_type" class="w-full px-3.5 py-2.5 text-sm border border-neutral-300 rounded-lg">
+            {% for ct in client_types %}
+            <option value="{{ ct }}" {% if ct == client.client_type %}selected{% endif %}>{{ ct }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-neutral-700 mb-1.5">Correo o Documento</label>
+        <input name="email_or_doc" type="text" value="{{ client.email_or_doc }}" class="w-full px-3.5 py-2.5 text-sm border border-neutral-300 rounded-lg" />
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-neutral-700 mb-1.5">Notas técnicas / Equipo</label>
+        <textarea name="notes" rows="3" class="w-full px-3.5 py-2.5 text-sm border border-neutral-300 rounded-lg resize-none">{{ client.notes }}</textarea>
+      </div>
+      <div class="flex justify-end gap-2 pt-3 border-t border-neutral-200">
+        <button type="button" data-modal-close class="px-4 py-2 text-sm text-neutral-700 bg-white border border-neutral-300 rounded-lg">Cancelar</button>
+        <button type="submit" class="px-5 py-2 text-sm font-semibold text-white bg-[#111214] rounded-lg hover:bg-neutral-800">Guardar cambios</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal Ajuste / Reversión Auditable -->
+<div id="adjust-modal" hidden class="modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-[2px] p-4" role="dialog" aria-modal="true" aria-labelledby="adjust-modal-title">
+  <div class="bg-white border border-neutral-200 rounded-xl w-full max-w-md shadow-xl">
+    <div class="flex items-center justify-between px-6 py-4 border-b border-neutral-200">
+      <h2 id="adjust-modal-title" class="text-lg font-semibold text-[#111214]">Ajuste o reversión de puntos</h2>
+      <button type="button" data-modal-close aria-label="Cerrar" class="p-2 text-neutral-400 hover:text-neutral-700 rounded-lg">✕</button>
+    </div>
+    <form method="post" action="/admin/points/adjust" class="p-6 space-y-4">
+      <input type="hidden" name="client_id" value="{{ client.id }}" />
+      <p class="text-xs text-neutral-600">
+        Usa un número positivo (ej. <code class="font-mono-tabular">+50</code>) para compensar o negativo (ej. <code class="font-mono-tabular">-100</code>) para revertir un error. Saldo actual: <strong class="font-mono-tabular">{{ client.points | num }} pts</strong>.
+      </p>
+      <div>
+        <label for="adj-delta" class="block text-xs font-semibold text-neutral-700 mb-1.5">Ajuste de puntos (+ o -) *</label>
+        <input id="adj-delta" name="delta" type="number" required placeholder="-50 o 50" class="w-full px-3.5 py-2.5 text-sm font-mono-tabular border border-neutral-300 rounded-lg" />
+      </div>
+      <div>
+        <label for="adj-reason" class="block text-xs font-semibold text-neutral-700 mb-1.5">Motivo auditable (mín. 5 caracteres) *</label>
+        <textarea id="adj-reason" name="reason" rows="2" required minlength="5" placeholder="Ej. Corrección por registro duplicado en servicio de mantenimiento." class="w-full px-3.5 py-2.5 text-sm border border-neutral-300 rounded-lg resize-none"></textarea>
+      </div>
+      <div class="flex justify-end gap-2 pt-3 border-t border-neutral-200">
+        <button type="button" data-modal-close class="px-4 py-2 text-sm text-neutral-700 bg-white border border-neutral-300 rounded-lg">Cancelar</button>
+        <button type="submit" class="px-5 py-2 text-sm font-semibold text-white bg-[#111214] rounded-lg hover:bg-neutral-800">Aplicar ajuste</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal Confirmación Segura de Eliminación -->
+<div id="delete-client-modal" hidden class="modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-[2px] p-4" role="dialog" aria-modal="true" aria-labelledby="delete-client-title">
+  <div class="bg-white border border-red-200 rounded-xl w-full max-w-md p-6 space-y-4 shadow-xl">
+    <h2 id="delete-client-title" class="text-lg font-bold text-red-700">¿Eliminar perfil de {{ client.full_name }}?</h2>
+    <p class="text-sm text-neutral-600 leading-relaxed">
+      Esta acción eliminará permanentemente al cliente, sus <strong class="font-mono-tabular">{{ transactions | length }} movimientos</strong> y todas sus solicitudes asociadas. No se puede deshacer.
+    </p>
+    <form method="post" action="/admin/clients/{{ client.id }}/delete" class="flex justify-end gap-2 pt-2">
+      <button type="button" data-modal-close class="px-4 py-2 text-xs font-medium text-neutral-700 bg-white border border-neutral-300 rounded-lg">Cancelar</button>
+      <button type="submit" class="px-4 py-2 text-xs font-semibold text-white bg-red-600 hover:bg-red-700 rounded-lg">Sí, eliminar definitivamente</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

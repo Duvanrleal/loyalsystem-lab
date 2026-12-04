@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+{% from "partials/brand_mark.html" import circuit_mark, monogram_mark %}
+
+{% block body %}
+<div class="min-h-screen flex bg-[#F7F8FA] text-[#111214]">
+  <!-- Backdrop móvil -->
+  <div id="mobile-sidebar-backdrop" class="hidden fixed inset-0 z-40 bg-black/50 lg:hidden" aria-hidden="true"></div>
+
+  <!-- Barra lateral técnica (#111214) -->
+  <aside
+    id="mobile-sidebar"
+    class="fixed lg:sticky top-0 left-0 z-40 h-screen w-[264px] bg-[#111214] text-white flex flex-col justify-between shrink-0 transition-transform duration-200 -translate-x-full lg:translate-x-0"
+  >
+    <div>
+      <!-- Identidad LoyalSystem -->
+      <div class="px-5 h-16 flex items-center justify-between border-b border-white/10">
+        <a href="/admin" class="flex items-center gap-3 text-left">
+          {{ circuit_mark('w-8 h-8 text-white shrink-0') }}
+          <span class="font-display text-lg font-bold tracking-tight text-white whitespace-nowrap">LoyalSystem</span>
+        </a>
+        <button type="button" data-mobile-nav-close aria-label="Cerrar menú" class="p-1.5 text-neutral-400 hover:text-white lg:hidden">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+
+      <!-- Enlace al Portal del Cliente -->
+      <div class="px-3 pt-3">
+        <a
+          href="/portal"
+          class="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-lg text-xs font-semibold bg-white/10 text-white hover:bg-white/15 border border-white/10 transition-colors whitespace-nowrap"
+        >
+          <span class="inline-flex items-center gap-2">
+            <svg class="w-4 h-4 text-emerald-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><polyline points="16 11 18 13 22 9"/></svg>
+            <span>Portal del Cliente</span>
+          </span>
+          <span class="text-[11px] text-neutral-300">Abrir</span>
+        </a>
+      </div>
+
+      <!-- Navegación principal -->
+      <nav class="p-3 space-y-1" aria-label="Navegación principal">
+        <a href="/admin" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors whitespace-nowrap {% if active_tab == 'dashboard' %}bg-white text-[#111214] font-semibold{% else %}text-neutral-300 hover:text-white hover:bg-white/10{% endif %}">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>
+          <span>Panel General</span>
+        </a>
+        <a href="/admin/clients" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors whitespace-nowrap {% if active_tab == 'clients' %}bg-white text-[#111214] font-semibold{% else %}text-neutral-300 hover:text-white hover:bg-white/10{% endif %}">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span>Clientes</span>
+        </a>
+        <a href="/admin/catalog" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors whitespace-nowrap {% if active_tab == 'services' %}bg-white text-[#111214] font-semibold{% else %}text-neutral-300 hover:text-white hover:bg-white/10{% endif %}">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+          <span>Catálogo de Servicios</span>
+        </a>
+        <a href="/admin/backup" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors whitespace-nowrap {% if active_tab == 'backup' %}bg-white text-[#111214] font-semibold{% else %}text-neutral-300 hover:text-white hover:bg-white/10{% endif %}">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
+          <span>Historial y Respaldo</span>
+        </a>
+      </nav>
+
+      <!-- Estado de base de datos y respaldo rápido -->
+      <div class="px-3 mt-4">
+        <div class="p-3.5 rounded-xl bg-white/[0.05] border border-white/10 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <p class="text-xs font-semibold text-white">Base de datos</p>
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono-tabular font-semibold {% if db_backend == 'turso' %}bg-emerald-500/20 text-emerald-300{% else %}bg-blue-500/20 text-blue-300{% endif %}">
+              <span class="w-1.5 h-1.5 rounded-full {% if db_backend == 'turso' %}bg-emerald-400{% else %}bg-blue-400{% endif %}"></span>
+              {{ 'Turso Cloud' if db_backend == 'turso' else 'SQLite Local' }}
+            </span>
+          </div>
+          <p class="text-[11px] text-neutral-400 leading-relaxed">
+            Persistencia SQL en servidor. Exporta respaldos JSON o Excel CSV cuando lo necesites.
+          </p>
+          <a
+            href="/admin/export/json"
+            class="w-full inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-semibold text-white bg-white/10 hover:bg-white/15 rounded-lg transition-colors whitespace-nowrap"
+          >
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            Descargar respaldo JSON
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pie del laboratorio con retrato del especialista + Cerrar sesión -->
+    <div class="p-4 border-t border-white/10 space-y-3">
+      <div class="flex items-center gap-3">
+        <img
+          src="/static/img/specialist.jpg"
+          alt="Especialista técnico LoyalSystem"
+          class="w-10 h-10 rounded-lg object-cover object-top border border-white/15 shrink-0"
+        />
+        <div class="min-w-0 flex-1">
+          <p class="text-xs font-semibold text-white truncate">{{ admin_user.full_name }}</p>
+          <p class="text-[11px] text-neutral-400 truncate">@{{ admin_user.username }} · Hardware &amp; Software</p>
+        </div>
+      </div>
+      <form method="post" action="/admin/logout">
+        <button type="submit" class="w-full py-1.5 px-3 text-xs font-medium text-neutral-300 hover:text-white bg-white/[0.06] hover:bg-white/10 rounded-lg transition-colors">
+          Cerrar sesión administrativa
+        </button>
+      </form>
+    </div>
+  </aside>
+
+  <!-- Área principal -->
+  <div class="flex-1 min-w-0 flex flex-col">
+    <header class="sticky top-0 z-30 h-16 bg-white/95 backdrop-blur-sm border-b border-neutral-200 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3 min-w-0">
+        <button
+          type="button"
+          data-mobile-nav-open
+          aria-label="Abrir menú de navegación"
+          class="p-2 -ml-2 text-neutral-700 hover:bg-neutral-100 rounded-lg lg:hidden"
+        >
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></svg>
+        </button>
+        <div class="flex items-center gap-2 text-sm min-w-0">
+          <span class="font-display font-bold text-[#111214] whitespace-nowrap hidden sm:inline">LoyalSystem</span>
+          <span class="text-neutral-300 hidden sm:inline">/</span>
+          <span class="font-medium text-neutral-600 truncate">{{ nav_label }}</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2.5 shrink-0">
+        <button
+          type="button"
+          data-modal-open="client-modal"
+          class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#111214] bg-white border border-neutral-300 rounded-lg hover:bg-neutral-50 transition-colors whitespace-nowrap shrink-0"
+        >
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" x2="19" y1="8" y2="14"/><line x1="22" x2="16" y1="11" y2="11"/></svg>
+          <span class="hidden sm:inline">Nuevo cliente</span>
+          <span class="sm:hidden">Cliente</span>
+        </button>
+        <button
+          type="button"
+          data-modal-open="service-modal"
+          class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#111214] rounded-lg hover:bg-neutral-800 transition-colors whitespace-nowrap shrink-0"
+        >
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+          <span>Registrar servicio</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</div>
+
+{% include "partials/modals.html" %}
+{% block extra_modals %}{% endblock %}
+{% endblock %}

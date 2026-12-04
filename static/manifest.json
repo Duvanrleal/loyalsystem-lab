@@ -1,0 +1,16 @@
+{
+  "name": "LoyalSystem — Gestión de Clientes y Puntos",
+  "short_name": "LoyalSystem",
+  "description": "Plataforma de fidelización, catálogo técnico y portal de clientes para LoyalSystem.",
+  "start_url": "/portal",
+  "display": "standalone",
+  "background_color": "#F7F8FA",
+  "theme_color": "#111214",
+  "icons": [
+    {
+      "src": "/static/img/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

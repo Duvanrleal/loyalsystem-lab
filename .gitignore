@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+
+# Entorno y base de datos local
+.env
+.env.local
+data/*.db
+data/*.db-wal
+data/*.db-shm
+
+# Vercel
+.vercel/
+
+# Sistema / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
