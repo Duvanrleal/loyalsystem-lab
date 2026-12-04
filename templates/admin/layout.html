@@ -39,9 +39,18 @@
 
       <!-- Navegación principal -->
       <nav class="p-3 space-y-1" aria-label="Navegación principal">
-        <a href="/admin" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors whitespace-nowrap {% if active_tab == 'dashboard' %}bg-white text-[#111214] font-semibold{% else %}text-neutral-300 hover:text-white hover:bg-white/10{% endif %}">
-          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>
-          <span>Panel General</span>
+        <a href="/admin" class="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors whitespace-nowrap {% if active_tab == 'dashboard' %}bg-white text-[#111214] font-semibold{% else %}text-neutral-300 hover:text-white hover:bg-white/10{% endif %}">
+          <span class="inline-flex items-center gap-3">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>
+            <span>Panel General</span>
+          </span>
+          <span
+            id="sidebar-alerts-badge"
+            {% if not admin_alerts or admin_alerts.total_alerts <= 0 %}hidden{% endif %}
+            class="px-1.5 py-0.5 rounded-full text-[10px] font-mono-tabular font-bold bg-amber-500 text-white"
+          >
+            {{ admin_alerts.total_alerts if admin_alerts else 0 }}
+          </span>
         </a>
         <a href="/admin/clients" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors whitespace-nowrap {% if active_tab == 'clients' %}bg-white text-[#111214] font-semibold{% else %}text-neutral-300 hover:text-white hover:bg-white/10{% endif %}">
           <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
@@ -121,7 +130,22 @@
         </div>
       </div>
 
-      <div class="flex items-center gap-2.5 shrink-0">
+      <div
+        class="flex items-center gap-2.5 shrink-0"
+        data-admin-alerts-poll="/api/admin/alerts"
+        data-initial-pending="{{ admin_alerts.pending_requests_count if admin_alerts else 0 }}"
+      >
+        <a
+          id="topbar-alerts-pill"
+          href="/admin"
+          {% if not admin_alerts or admin_alerts.total_alerts <= 0 %}hidden{% endif %}
+          title="Solicitudes y comprobantes pendientes"
+          class="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg hover:bg-amber-100 transition-colors whitespace-nowrap"
+        >
+          <span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+          <span id="topbar-alerts-count" class="font-mono-tabular">{{ admin_alerts.total_alerts if admin_alerts else 0 }}</span>
+          <span class="hidden md:inline">alertas</span>
+        </a>
         <button
           type="button"
           data-modal-open="client-modal"

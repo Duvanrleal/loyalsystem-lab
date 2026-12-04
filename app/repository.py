@@ -1188,3 +1188,218 @@ class LoyaltyRepository:
         seed_catalog_services(self.db)
         seed_catalog_rewards(self.db)
         seed_demo_records(self.db)
+
+    # ------------------------------------------------------------------
+    # Configuración de WhatsApp, Redes Sociales y Alertas
+    # ------------------------------------------------------------------
+    @staticmethod
+    def _sanitize_url(raw_url: str) -> str:
+        val = (raw_url or "").strip()
+        if not val:
+            return ""
+        if val.startswith(("http://", "https://", "/")):
+            return val
+        return f"https://{val}"
+
+    def get_site_settings(self) -> dict[str, Any]:
+        row = self.db.query_one("SELECT * FROM site_settings WHERE id = 1")
+        if row:
+            return row
+        return {
+            "id": 1,
+            "lab_whatsapp": "+57 300 000 0000",
+            "whatsapp_webhook_url": "",
+            "instagram_url": "",
+            "facebook_url": "",
+            "tiktok_url": "",
+            "youtube_url": "",
+            "address_text": "Laboratorio Técnico LoyalSystem",
+            "schedule_text": "Lunes a Sábado · 9:00 a.m. – 6:00 p.m.",
+            "updated_at": utc_now_iso(),
+        }
+
+    def update_site_settings(
+        self,
+        *,
+        lab_whatsapp: str,
+        whatsapp_webhook_url: str = "",
+        instagram_url: str = "",
+        facebook_url: str = "",
+        tiktok_url: str = "",
+        youtube_url: str = "",
+        address_text: str = "",
+        schedule_text: str = "",
+    ) -> dict[str, Any]:
+        clean_wa = lab_whatsapp.strip()
+        if len(normalize_phone(clean_wa)) < 7:
+            raise BusinessError("Ingresa un número de WhatsApp válido para el laboratorio.")
+
+        clean_webhook = (whatsapp_webhook_url or "").strip()
+        if clean_webhook and not clean_webhook.startswith(("http://", "https://")):
+            raise BusinessError("La URL del webhook debe empezar por https:// o http://.")
+
+        now = utc_now_iso()
+        self.db.execute(
+            """
+            UPDATE site_settings
+            SET lab_whatsapp = ?, whatsapp_webhook_url = ?, instagram_url = ?,
+                facebook_url = ?, tiktok_url = ?, youtube_url = ?,
+                address_text = ?, schedule_text = ?, updated_at = ?
+            WHERE id = 1
+            """,
+            (
+                clean_wa,
+                clean_webhook,
+                self._sanitize_url(instagram_url),
+                self._sanitize_url(facebook_url),
+                self._sanitize_url(tiktok_url),
+                self._sanitize_url(youtube_url),
+                address_text.strip(),
+                schedule_text.strip(),
+                now,
+            ),
+        )
+        return self.get_site_settings()
+
+    def get_admin_alerts_summary(self) -> dict[str, Any]:
+        req_row = self.db.query_one(
+            "SELECT COUNT(*) AS cnt FROM service_requests WHERE status = 'Pendiente'"
+        ) or {}
+        voucher_row = self.db.query_one(
+            "SELECT COUNT(*) AS cnt FROM point_transactions WHERE voucher_status = 'Pendiente'"
+        ) or {}
+        latest = self.db.query_one(
+            """
+            SELECT r.id, r.service_name, r.device_info, r.created_at, c.full_name AS client_name
+            FROM service_requests r
+            JOIN clients c ON c.id = r.client_id
+            WHERE r.status = 'Pendiente'
+            ORDER BY r.created_at DESC
+            LIMIT 1
+            """
+        )
+        pending_req = int(req_row.get("cnt") or 0)
+        pending_vouchers = int(voucher_row.get("cnt") or 0)
+        return {
+            "pending_requests_count": pending_req,
+            "pending_vouchers_count": pending_vouchers,
+            "total_alerts": pending_req + pending_vouchers,
+            "latest_request": latest,
+        }
+
+    # ------------------------------------------------------------------
+    # Productos en venta y Ventana Emergente (Popup)
+    # ------------------------------------------------------------------
+    def list_products(self, active_only: bool = False) -> list[dict[str, Any]]:
+        where = "WHERE is_active = 1" if active_only else ""
+        return self.db.query_all(
+            f"SELECT * FROM promo_products {where} ORDER BY is_featured_popup DESC, created_at DESC"
+        )
+
+    def get_featured_popup_product(self) -> dict[str, Any] | None:
+        return self.db.query_one(
+            """
+            SELECT * FROM promo_products
+            WHERE is_active = 1 AND is_featured_popup = 1
+            ORDER BY created_at DESC
+            LIMIT 1
+            """
+        )
+
+    def get_product(self, product_id: str) -> dict[str, Any] | None:
+        return self.db.query_one("SELECT * FROM promo_products WHERE id = ?", (product_id,))
+
+    def save_product(
+        self,
+        *,
+        product_id: str | None,
+        title: str,
+        badge_text: str,
+        description: str,
+        specs: str,
+        price_cop: int,
+        points_bonus: int,
+        image_url: str = "",
+        is_featured_popup: bool = False,
+        is_active: bool = True,
+    ) -> str:
+        clean_title = title.strip()
+        if len(clean_title) < 3:
+            raise BusinessError("El nombre del producto debe tener al menos 3 caracteres.")
+        if price_cop < 0:
+            raise BusinessError("El precio del producto no puede ser negativo.")
+        if points_bonus < 0:
+            raise BusinessError("Los puntos de bono no pueden ser negativos.")
+
+        clean_img = (image_url or "").strip()
+        if clean_img and not clean_img.startswith(("http://", "https://", "/")):
+            raise BusinessError("La URL de imagen debe iniciar con https:// o /static/...")
+
+        clean_badge = badge_text.strip() or "EQUIPO EN VENTA"
+        featured_int = 1 if (is_featured_popup and is_active) else 0
+        active_int = 1 if is_active else 0
+
+        stmts: list[tuple[str, tuple[Any, ...]]] = []
+        if featured_int == 1:
+            stmts.append(("UPDATE promo_products SET is_featured_popup = 0", ()))
+
+        if product_id and self.get_product(product_id):
+            stmts.append(
+                (
+                    """
+                    UPDATE promo_products
+                    SET title = ?, badge_text = ?, description = ?, specs = ?,
+                        price_cop = ?, points_bonus = ?, image_url = ?,
+                        is_featured_popup = ?, is_active = ?
+                    WHERE id = ?
+                    """,
+                    (
+                        clean_title,
+                        clean_badge,
+                        description.strip(),
+                        specs.strip(),
+                        int(price_cop),
+                        int(points_bonus),
+                        clean_img,
+                        featured_int,
+                        active_int,
+                        product_id,
+                    ),
+                )
+            )
+            self.db.execute_transaction(stmts)
+            return product_id
+
+        new_id = generate_id("prod")
+        stmts.append(
+            (
+                """
+                INSERT INTO promo_products
+                (id, title, badge_text, description, specs, price_cop, points_bonus,
+                 image_url, is_featured_popup, is_active, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    new_id,
+                    clean_title,
+                    clean_badge,
+                    description.strip(),
+                    specs.strip(),
+                    int(price_cop),
+                    int(points_bonus),
+                    clean_img,
+                    featured_int,
+                    active_int,
+                    utc_now_iso(),
+                ),
+            )
+        )
+        self.db.execute_transaction(stmts)
+        return new_id
+
+    def delete_product(self, product_id: str) -> dict[str, Any]:
+        prod = self.get_product(product_id)
+        if not prod:
+            raise BusinessError("El producto no existe.")
+        self.db.execute("DELETE FROM promo_products WHERE id = ?", (product_id,))
+        return prod

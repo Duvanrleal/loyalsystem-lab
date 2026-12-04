@@ -7,6 +7,7 @@ import threading
 from datetime import datetime, timezone
 from typing import Any
 
+import httpx
 from fastapi import FastAPI, File, Form, Query, Request, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -31,6 +32,7 @@ from app.security import sign_payload, verify_payload
 ADMIN_COOKIE = "ls_admin_session"
 PORTAL_COOKIE = "ls_portal_client"
 FLASH_COOKIE = "ls_flash"
+WA_NOTIFY_COOKIE = "ls_wa_notify"
 
 
 def _safe_redirect_path(target: str | None, fallback: str = "/admin") -> str:
@@ -146,6 +148,8 @@ def create_app(database: Database | None = None, cfg: Settings | None = None) ->
         rewards = repo.list_rewards(active_only=True)
         config = repo.get_config()
         all_clients_simple = repo.list_all_clients_simple()
+        admin_alerts = repo.get_admin_alerts_summary()
+        site_settings = repo.get_site_settings()
         return {
             "admin_user": admin_user,
             "active_tab": active_tab,
@@ -154,6 +158,8 @@ def create_app(database: Database | None = None, cfg: Settings | None = None) ->
             "modal_services": services,
             "modal_rewards": rewards,
             "config": config,
+            "admin_alerts": admin_alerts,
+            "site_settings": site_settings,
             "services_json": json.dumps(
                 {
                     s["id"]: {
@@ -204,8 +210,11 @@ def create_app(database: Database | None = None, cfg: Settings | None = None) ->
                 progress_pct = min(100, round((pts / int(next_reward["points_cost"])) * 100))
 
         demo_clients = repo.list_top_clients(4) if active_cfg.show_demo_hints else []
+        site_settings = repo.get_site_settings()
+        featured_product = repo.get_featured_popup_product()
+        wa_notify = verify_payload(request.cookies.get(WA_NOTIFY_COOKIE), active_cfg.secret_key)
 
-        return render(
+        resp = render(
             request,
             "portal.html",
             {
@@ -221,8 +230,14 @@ def create_app(database: Database | None = None, cfg: Settings | None = None) ->
                 "show_demo_hints": active_cfg.show_demo_hints,
                 "demo_clients": demo_clients,
                 "is_admin_logged_in": get_admin_session(request) is not None,
+                "site_settings": site_settings,
+                "featured_product": featured_product,
+                "wa_notify": wa_notify,
             },
         )
+        if wa_notify:
+            resp.delete_cookie(WA_NOTIFY_COOKIE, path="/")
+        return resp
 
     @app.post("/portal/lookup")
     def portal_lookup(query: str = Form(...)) -> RedirectResponse:
@@ -344,12 +359,66 @@ def create_app(database: Database | None = None, cfg: Settings | None = None) ->
         except BusinessError as exc:
             return redirect_with_flash("/portal#servicios-cliente", "error", "Solicitud incompleta", str(exc))
 
-        return redirect_with_flash(
+        client = repo.get_client(client_id)
+        site_settings = repo.get_site_settings()
+        wa_message = (
+            f"Hola LoyalSystem, acabo de registrar una solicitud de servicio desde el portal.\n"
+            f"• Cliente: {client['full_name'] if client else ''}\n"
+            f"• Teléfono: {client['phone'] if client else ''}\n"
+            f"• Servicio: {req['service_name']}\n"
+            f"• Equipo: {req['device_info'] or 'No especificado'}\n"
+            f"• Detalle: {req['notes']}"
+        )
+        wa_url = build_whatsapp_url(site_settings.get("lab_whatsapp", ""), wa_message)
+
+        # Envío opcional automático si el laboratorio configuró un webhook (n8n / Make / Evolution API)
+        webhook_url = (site_settings.get("whatsapp_webhook_url") or "").strip()
+        if webhook_url:
+            try:
+                httpx.post(
+                    webhook_url,
+                    json={
+                        "event": "service_request.created",
+                        "request_id": req["id"],
+                        "client_name": client["full_name"] if client else "",
+                        "client_phone": client["phone"] if client else "",
+                        "service_name": req["service_name"],
+                        "device_info": req["device_info"],
+                        "notes": req["notes"],
+                        "lab_whatsapp": site_settings.get("lab_whatsapp", ""),
+                        "message": wa_message,
+                    },
+                    timeout=3.0,
+                )
+            except Exception:
+                pass
+
+        resp = redirect_with_flash(
             "/portal#mi-historial",
             "success",
             "Solicitud enviada al laboratorio",
-            f"Recibimos tu solicitud de {req['service_name']}. Te avisaremos cuando sea atendida.",
+            f"Recibimos tu solicitud de {req['service_name']}. Puedes avisarnos de inmediato por WhatsApp.",
         )
+        if wa_url:
+            wa_token = sign_payload(
+                {
+                    "wa_url": wa_url,
+                    "service_name": req["service_name"],
+                    "device_info": req["device_info"],
+                },
+                active_cfg.secret_key,
+                max_age_seconds=300,
+            )
+            resp.set_cookie(
+                WA_NOTIFY_COOKIE,
+                wa_token,
+                httponly=True,
+                samesite="lax",
+                secure=active_cfg.is_production,
+                max_age=300,
+                path="/",
+            )
+        return resp
 
     # ==================================================================
     # AUTENTICACIÓN DEL LABORATORIO (ADMIN)
@@ -733,6 +802,7 @@ def create_app(database: Database | None = None, cfg: Settings | None = None) ->
             {
                 "all_services": repo.list_services(active_only=False),
                 "all_rewards": repo.list_rewards(active_only=False),
+                "all_products": repo.list_products(active_only=False),
             }
         )
         return render(request, "admin/catalog.html", ctx)
@@ -801,6 +871,103 @@ def create_app(database: Database | None = None, cfg: Settings | None = None) ->
 
         action = "actualizada" if reward_id.strip() else "creada"
         return redirect_with_flash("/admin/catalog", "success", f"Recompensa {action}", f"«{title.strip()}» guardada correctamente.")
+
+    @app.post("/admin/catalog/products")
+    def admin_save_product(
+        request: Request,
+        product_id: str = Form(""),
+        title: str = Form(...),
+        badge_text: str = Form("EQUIPO EN VENTA · VERIFICADO"),
+        description: str = Form(""),
+        specs: str = Form(""),
+        price_cop: int = Form(0),
+        points_bonus: int = Form(500),
+        image_url: str = Form(""),
+        is_featured_popup: str = Form("0"),
+        is_active: str = Form("1"),
+    ) -> RedirectResponse:
+        admin = require_admin(request)
+        if isinstance(admin, RedirectResponse):
+            return admin
+
+        try:
+            repo.save_product(
+                product_id=product_id.strip() or None,
+                title=title,
+                badge_text=badge_text,
+                description=description,
+                specs=specs,
+                price_cop=price_cop,
+                points_bonus=points_bonus,
+                image_url=image_url,
+                is_featured_popup=is_featured_popup in ("1", "true", "on"),
+                is_active=is_active in ("1", "true", "on"),
+            )
+        except BusinessError as exc:
+            return redirect_with_flash("/admin/catalog", "error", "Error al guardar producto", str(exc))
+
+        action = "actualizado" if product_id.strip() else "publicado"
+        return redirect_with_flash(
+            "/admin/catalog",
+            "success",
+            f"Producto {action}",
+            f"«{title.strip()}» guardado correctamente.",
+        )
+
+    @app.post("/admin/catalog/products/{product_id}/delete")
+    def admin_delete_product(request: Request, product_id: str) -> RedirectResponse:
+        admin = require_admin(request)
+        if isinstance(admin, RedirectResponse):
+            return admin
+
+        try:
+            deleted = repo.delete_product(product_id)
+        except BusinessError as exc:
+            return redirect_with_flash("/admin/catalog", "error", "No se pudo eliminar", str(exc))
+
+        return redirect_with_flash(
+            "/admin/catalog",
+            "info",
+            "Producto eliminado",
+            f"Se retiró «{deleted['title']}» del listado de productos en venta.",
+        )
+
+    @app.post("/admin/site-settings")
+    def admin_update_site_settings(
+        request: Request,
+        lab_whatsapp: str = Form(...),
+        whatsapp_webhook_url: str = Form(""),
+        instagram_url: str = Form(""),
+        facebook_url: str = Form(""),
+        tiktok_url: str = Form(""),
+        youtube_url: str = Form(""),
+        address_text: str = Form(""),
+        schedule_text: str = Form(""),
+    ) -> RedirectResponse:
+        admin = require_admin(request)
+        if isinstance(admin, RedirectResponse):
+            return admin
+
+        try:
+            repo.update_site_settings(
+                lab_whatsapp=lab_whatsapp,
+                whatsapp_webhook_url=whatsapp_webhook_url,
+                instagram_url=instagram_url,
+                facebook_url=facebook_url,
+                tiktok_url=tiktok_url,
+                youtube_url=youtube_url,
+                address_text=address_text,
+                schedule_text=schedule_text,
+            )
+        except BusinessError as exc:
+            return redirect_with_flash("/admin/backup", "error", "Error en configuración", str(exc))
+
+        return redirect_with_flash(
+            "/admin/backup",
+            "success",
+            "WhatsApp y redes sociales guardados",
+            "Los cambios ya están visibles en el Portal del Cliente y en las alertas.",
+        )
 
     # ------------------------------------------------------------------
     # Historial Global, Reglas y Respaldo (JSON / CSV)
@@ -948,6 +1115,12 @@ def create_app(database: Database | None = None, cfg: Settings | None = None) ->
         base_pts = int(svc["base_points"]) if svc else 100
         suggested = calculate_suggested_points(base_pts, amount_cop, cfg["mode"], cfg["amount_per_point"])
         return JSONResponse({"suggested_points": suggested, "base_points": base_pts, "mode": cfg["mode"]})
+
+    @app.get("/api/admin/alerts")
+    def api_admin_alerts(request: Request) -> JSONResponse:
+        if not get_admin_session(request):
+            return JSONResponse({"error": "unauthorized"}, status_code=401)
+        return JSONResponse(repo.get_admin_alerts_summary())
 
     return app
 

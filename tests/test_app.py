@@ -340,3 +340,89 @@ def test_turso_http_pipeline_error_handling():
     turso_db = Database(cfg=turso_cfg, http_client=httpx.Client(transport=httpx.MockTransport(error_handler)))
     with pytest.raises(DatabaseError, match="UNIQUE constraint failed"):
         turso_db.execute("INSERT INTO clients (id) VALUES (?)", ("dup",))
+
+
+# ----------------------------------------------------------------------
+# 5. Alerta WhatsApp + Redes Sociales + Ventana emergente de producto en venta
+# ----------------------------------------------------------------------
+def test_service_request_whatsapp_alert_and_admin_alerts_api(client_and_db):
+    tc, _ = client_and_db
+
+    # /api/admin/alerts exige autenticación
+    assert tc.get("/api/admin/alerts").status_code == 401
+
+    # Admin configura WhatsApp oficial y redes sociales
+    login_admin(tc)
+    cfg_resp = tc.post(
+        "/admin/site-settings",
+        data={
+            "lab_whatsapp": "+57 311 222 3344",
+            "whatsapp_webhook_url": "",
+            "instagram_url": "https://instagram.com/loyalsystem_oficial",
+            "facebook_url": "https://facebook.com/loyalsystem_oficial",
+            "tiktok_url": "https://tiktok.com/@loyalsystem_oficial",
+            "youtube_url": "",
+            "address_text": "Bogotá · Sede Laboratorio",
+            "schedule_text": "Lun a Sáb · 9am - 6pm",
+        },
+        follow_redirects=True,
+    )
+    assert "WhatsApp y redes sociales guardados" in cfg_resp.text
+
+    # Cliente entra al portal y solicita un servicio -> debe aparecer el banner con enlace wa.me al 573112223344
+    tc.post("/portal/lookup", data={"query": "3145829041"}, follow_redirects=False)
+    req_resp = tc.post(
+        "/portal/requests",
+        data={
+            "service_id": "repotenciacion",
+            "device_info": "Lenovo ThinkPad T14",
+            "notes": "Instalar SSD NVMe de 1TB y 16GB RAM",
+        },
+        follow_redirects=True,
+    )
+    assert "Avisar por WhatsApp ahora" in req_resp.text
+    assert "https://wa.me/573112223344" in req_resp.text
+    assert "instagram.com/loyalsystem_oficial" in req_resp.text
+    assert "← Inicio" in req_resp.text
+
+    # Endpoint de alertas en vivo del panel admin refleja la nueva solicitud pendiente
+    alerts = tc.get("/api/admin/alerts").json()
+    assert alerts["pending_requests_count"] >= 2
+    assert alerts["latest_request"]["service_name"] == "Repotenciación"
+
+
+def test_featured_product_popup_crud_and_portal_display(client_and_db):
+    tc, _ = client_and_db
+
+    # El producto semilla debe aparecer en el popup del portal
+    portal_html = tc.get("/portal").text
+    assert 'id="promo-product-modal"' in portal_html
+    assert "Portátil Empresarial HP ProBook 450 G8" in portal_html
+    assert "Me interesa · Consultar por WhatsApp" in portal_html
+
+    # Admin publica un nuevo equipo y lo marca como Popup activo (desactiva el anterior como popup)
+    login_admin(tc)
+    save_resp = tc.post(
+        "/admin/catalog/products",
+        data={
+            "product_id": "",
+            "title": "Dell Latitude 5420 · Core i7 · 16GB",
+            "badge_text": "OFERTA ESPECIAL",
+            "description": "Portátil ultraliviano verificado en laboratorio.",
+            "specs": "Core i7 · 16GB RAM · SSD 512GB NVMe",
+            "price_cop": "1850000",
+            "points_bonus": "600",
+            "image_url": "",
+            "is_featured_popup": "1",
+            "is_active": "1",
+        },
+        follow_redirects=True,
+    )
+    assert "Producto publicado" in save_resp.text
+
+    # Ahora el portal muestra el nuevo producto en el popup
+    updated_portal = tc.get("/portal").text
+    assert "Dell Latitude 5420 · Core i7 · 16GB" in updated_portal
+    assert "OFERTA ESPECIAL" in updated_portal
+    assert "+600 pts" in updated_portal
+

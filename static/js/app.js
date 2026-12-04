@@ -207,6 +207,26 @@
       form.querySelector('[name="points_cost"]').value = btn.dataset.pointsCost || "150";
       form.querySelector('[name="is_active"]').value = btn.dataset.isActive === "0" ? "0" : "1";
     }
+
+    if (modalId === "catalog-product-modal") {
+      const form = document.getElementById("catalog-product-form");
+      const title = document.getElementById("catalog-product-modal-title");
+      if (!form) return;
+      const isEdit = Boolean(btn.dataset.productId);
+      if (title) title.textContent = isEdit ? "Editar producto en venta" : "Publicar producto en venta";
+      form.querySelector('[name="product_id"]').value = btn.dataset.productId || "";
+      form.querySelector('[name="title"]').value = btn.dataset.title || "";
+      form.querySelector('[name="badge_text"]').value =
+        btn.dataset.badgeText || "EQUIPO EN VENTA · VERIFICADO EN LABORATORIO";
+      form.querySelector('[name="price_cop"]').value = btn.dataset.priceCop || "1200000";
+      form.querySelector('[name="points_bonus"]').value = btn.dataset.pointsBonus || "500";
+      form.querySelector('[name="specs"]').value = btn.dataset.specs || "";
+      form.querySelector('[name="description"]').value = btn.dataset.description || "";
+      form.querySelector('[name="image_url"]').value = btn.dataset.imageUrl || "";
+      form.querySelector('[name="is_featured_popup"]').value =
+        btn.dataset.isFeatured === "0" ? "0" : "1";
+      form.querySelector('[name="is_active"]').value = btn.dataset.isActive === "0" ? "0" : "1";
+    }
   }
 
   // ---- Lógica en vivo del Modal de Servicio ----
@@ -403,5 +423,129 @@
     };
     if (closeBtn) closeBtn.addEventListener("click", dismiss);
     window.setTimeout(dismiss, 5200);
+  }
+
+  // ---- Ventana Emergente (Popup) de Producto en Venta en el Portal ----
+  const promoModal = document.getElementById("promo-product-modal");
+  if (promoModal) {
+    const promoId = promoModal.dataset.promoId || "default";
+    const storageKey = "loyalsystem_promo_seen_" + promoId;
+
+    document.querySelectorAll("[data-promo-dismiss]").forEach(function (el) {
+      el.addEventListener("click", function () {
+        try {
+          window.sessionStorage.setItem(storageKey, "1");
+        } catch (_) {}
+      });
+    });
+
+    if (promoModal.dataset.autoOpen === "true") {
+      let alreadySeen = false;
+      try {
+        alreadySeen = window.sessionStorage.getItem(storageKey) === "1";
+      } catch (_) {}
+
+      if (!alreadySeen) {
+        window.setTimeout(function () {
+          if (!activeModal) {
+            openModal("promo-product-modal");
+          }
+        }, 700);
+      }
+    }
+  }
+
+  // ---- Alertas en vivo en el Panel del Laboratorio (polling cada 25 s) ----
+  const alertHost = document.querySelector("[data-admin-alerts-poll]");
+  if (alertHost) {
+    const pollUrl = alertHost.getAttribute("data-admin-alerts-poll");
+    let knownPending = Number(alertHost.dataset.initialPending || 0);
+
+    function showLiveAlert(titleText, descText) {
+      const existing = document.getElementById("live-alert-toast");
+      if (existing) existing.remove();
+
+      const wrap = document.createElement("div");
+      wrap.id = "live-alert-toast";
+      wrap.setAttribute("role", "status");
+      wrap.className =
+        "fixed bottom-5 right-5 z-50 max-w-md w-[calc(100%-2.5rem)] bg-white border border-amber-300 rounded-xl p-4 shadow-xl";
+
+      const row = document.createElement("div");
+      row.className = "flex items-start justify-between gap-3";
+
+      const body = document.createElement("div");
+      const badge = document.createElement("p");
+      badge.className = "text-xs font-bold text-amber-700";
+      badge.textContent = "Nueva solicitud de servicio";
+
+      const title = document.createElement("p");
+      title.className = "text-sm font-semibold text-[#111214] mt-0.5";
+      title.textContent = titleText;
+
+      const desc = document.createElement("p");
+      desc.className = "text-xs text-neutral-600 mt-1";
+      desc.textContent = descText;
+
+      const link = document.createElement("a");
+      link.href = "/admin";
+      link.className =
+        "inline-block mt-2.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#111214] rounded-lg hover:bg-neutral-800";
+      link.textContent = "Ver en Panel General";
+
+      body.appendChild(badge);
+      body.appendChild(title);
+      body.appendChild(desc);
+      body.appendChild(link);
+
+      const close = document.createElement("button");
+      close.type = "button";
+      close.textContent = "✕";
+      close.setAttribute("aria-label", "Cerrar alerta");
+      close.className = "p-1 text-neutral-400 hover:text-neutral-700";
+      close.addEventListener("click", () => wrap.remove());
+
+      row.appendChild(body);
+      row.appendChild(close);
+      wrap.appendChild(row);
+      document.body.appendChild(wrap);
+    }
+
+    async function checkAdminAlerts() {
+      if (document.hidden || !pollUrl) return;
+      try {
+        const res = await fetch(pollUrl, { credentials: "same-origin" });
+        if (!res.ok) return;
+        const data = await res.json();
+        const total = Number(data.total_alerts || 0);
+        const pending = Number(data.pending_requests_count || 0);
+
+        const sidebarBadge = document.getElementById("sidebar-alerts-badge");
+        const topbarPill = document.getElementById("topbar-alerts-pill");
+        const topbarCount = document.getElementById("topbar-alerts-count");
+
+        if (sidebarBadge) {
+          sidebarBadge.textContent = String(total);
+          sidebarBadge.hidden = total <= 0;
+        }
+        if (topbarPill && topbarCount) {
+          topbarCount.textContent = String(total);
+          topbarPill.hidden = total <= 0;
+        }
+
+        if (pending > knownPending && data.latest_request) {
+          const lr = data.latest_request;
+          showLiveAlert(
+            (lr.client_name || "Cliente") + " · " + (lr.service_name || "Servicio"),
+            lr.device_info
+              ? "Equipo: " + lr.device_info + ". Tienes " + pending + " solicitud(es) pendientes."
+              : "Tienes " + pending + " solicitud(es) pendientes por atender."
+          );
+        }
+        knownPending = pending;
+      } catch (_) {}
+    }
+
+    window.setInterval(checkAdminAlerts, 25000);
   }
 })();

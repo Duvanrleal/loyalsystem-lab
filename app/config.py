@@ -37,6 +37,8 @@ class Settings:
     admin_full_name: str
     app_env: str
     show_demo_hints: bool
+    lab_whatsapp: str = "+57 300 000 0000"
+    whatsapp_webhook_url: str = ""
 
     @property
     def is_turso(self) -> bool:
@@ -63,6 +65,8 @@ def load_settings() -> Settings:
         admin_full_name=os.getenv("ADMIN_FULL_NAME", "Laboratorio Técnico LoyalSystem").strip(),
         app_env=os.getenv("APP_ENV", "development").strip(),
         show_demo_hints=os.getenv("SHOW_DEMO_HINTS", "false").strip().lower() in ("1", "true", "yes"),
+        lab_whatsapp=os.getenv("LAB_WHATSAPP", "+57 300 000 0000").strip() or "+57 300 000 0000",
+        whatsapp_webhook_url=os.getenv("WHATSAPP_WEBHOOK_URL", "").strip(),
     )
 
 

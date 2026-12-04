@@ -23,6 +23,29 @@
     {% endif %}
 
     <div class="flex items-center gap-2 shrink-0">
+      {% if featured_product %}
+      <button
+        type="button"
+        data-modal-open="promo-product-modal"
+        class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg hover:bg-emerald-100 transition-colors whitespace-nowrap"
+      >
+        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+        <span class="hidden sm:inline">Equipo en venta</span>
+        <span class="sm:hidden">Oferta</span>
+      </button>
+      {% endif %}
+
+      {% if active_client %}
+      <form method="post" action="/portal/logout">
+        <button
+          type="submit"
+          class="px-3 py-2 text-xs font-semibold text-neutral-700 bg-white border border-neutral-300 rounded-lg hover:bg-neutral-50 transition-colors whitespace-nowrap"
+        >
+          ← Inicio
+        </button>
+      </form>
+      {% endif %}
+
       {% if is_admin_logged_in %}
       <a href="/admin" class="px-3.5 py-2 text-xs font-semibold text-white bg-[#111214] rounded-lg hover:bg-neutral-800 transition-colors whitespace-nowrap">
         Panel Laboratorio
@@ -36,6 +59,31 @@
   </header>
 
   <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-10">
+    {% if wa_notify %}
+    <!-- Alerta de confirmación con envío directo al WhatsApp del laboratorio -->
+    <div id="wa-notify-banner" class="bg-emerald-50 border border-emerald-200 rounded-xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm">
+      <div class="min-w-0">
+        <p class="text-xs font-bold text-emerald-800 uppercase tracking-wider">¡Solicitud registrada con éxito!</p>
+        <p class="text-sm font-semibold text-[#111214] mt-1">
+          {{ wa_notify.service_name }}{% if wa_notify.device_info %} · {{ wa_notify.device_info }}{% endif %}
+        </p>
+        <p class="text-xs text-neutral-600 mt-0.5">
+          Envía ahora el aviso por WhatsApp al laboratorio para agilizar la atención de tu equipo.
+        </p>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <a
+          href="{{ wa_notify.wa_url }}"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg transition-colors whitespace-nowrap shadow-sm"
+        >
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+          Avisar por WhatsApp ahora
+        </a>
+      </div>
+    </div>
+    {% endif %}
     {% if not active_client %}
     <!-- PANTALLA DE ACCESO / REGISTRO DEL CLIENTE -->
     <section class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
@@ -487,5 +535,179 @@
     </div>
     {% endif %}
   </main>
+
+  <!-- Espacio de Redes Sociales y Contacto del Laboratorio -->
+  <footer class="mt-12 bg-white border-t border-neutral-200">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col md:flex-row md:items-center justify-between gap-6">
+      <div class="space-y-1.5">
+        <div class="flex items-center gap-2.5">
+          {{ circuit_mark('w-6 h-6 text-[#111214]') }}
+          <span class="font-display font-bold text-base text-[#111214]">LoyalSystem</span>
+        </div>
+        {% if site_settings.address_text %}
+        <p class="text-xs text-neutral-600">{{ site_settings.address_text }}</p>
+        {% endif %}
+        {% if site_settings.schedule_text %}
+        <p class="text-xs text-neutral-500 font-mono-tabular">{{ site_settings.schedule_text }}</p>
+        {% endif %}
+      </div>
+
+      <div class="space-y-2">
+        <p class="text-xs font-semibold text-neutral-500 md:text-right">Síguenos y contáctanos</p>
+        <div class="flex flex-wrap items-center gap-2 md:justify-end">
+          {% if site_settings.lab_whatsapp %}
+          <a
+            href="{{ site_settings.lab_whatsapp | wa_url('Hola LoyalSystem, me gustaría consultar sobre sus servicios y equipos.') }}"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 transition-colors"
+          >
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+            WhatsApp
+          </a>
+          {% endif %}
+          {% if site_settings.instagram_url %}
+          <a
+            href="{{ site_settings.instagram_url }}"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-neutral-100 text-[#111214] hover:bg-neutral-200 transition-colors"
+          >
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect width="20" height="20" x="2" y="2" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" x2="17.51" y1="6.5" y2="6.5"/></svg>
+            Instagram
+          </a>
+          {% endif %}
+          {% if site_settings.facebook_url %}
+          <a
+            href="{{ site_settings.facebook_url }}"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-neutral-100 text-[#111214] hover:bg-neutral-200 transition-colors"
+          >
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/></svg>
+            Facebook
+          </a>
+          {% endif %}
+          {% if site_settings.tiktok_url %}
+          <a
+            href="{{ site_settings.tiktok_url }}"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-neutral-100 text-[#111214] hover:bg-neutral-200 transition-colors"
+          >
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 12a4 4 0 1 0 4 4V4a5 5 0 0 0 5 5"/></svg>
+            TikTok
+          </a>
+          {% endif %}
+          {% if site_settings.youtube_url %}
+          <a
+            href="{{ site_settings.youtube_url }}"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-neutral-100 text-[#111214] hover:bg-neutral-200 transition-colors"
+          >
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2.5 17a24.12 24.12 0 0 1 0-10 2 2 0 0 1 1.4-1.4 49.56 49.56 0 0 1 16.2 0A2 2 0 0 1 21.5 7a24.12 24.12 0 0 1 0 10 2 2 0 0 1-1.4 1.4 49.55 49.55 0 0 1-16.2 0A2 2 0 0 1 2.5 17"/><path d="m10 15 5-3-5-3z"/></svg>
+            YouTube
+          </a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Ventana Emergente (Popup) de Producto en Venta -->
+  {% if featured_product %}
+  <div
+    id="promo-product-modal"
+    hidden
+    data-promo-id="{{ featured_product.id }}"
+    data-auto-open="{{ 'false' if wa_notify else 'true' }}"
+    class="modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-[2px] p-4"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="promo-product-title"
+  >
+    <div class="bg-white border border-neutral-200 rounded-2xl w-full max-w-lg overflow-hidden shadow-2xl">
+      <!-- Encabezado visual -->
+      <div class="relative bg-[#111214] text-white p-6">
+        <button
+          type="button"
+          data-modal-close
+          data-promo-dismiss
+          aria-label="Cerrar promoción"
+          class="absolute top-4 right-4 p-1.5 text-neutral-400 hover:text-white hover:bg-white/10 rounded-lg transition-colors"
+        >
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+          {{ featured_product.badge_text }}
+        </span>
+
+        <h2 id="promo-product-title" class="text-xl sm:text-2xl font-bold text-white mt-3 pr-8 leading-snug">
+          {{ featured_product.title }}
+        </h2>
+
+        {% if featured_product.image_url %}
+        <div class="mt-4 rounded-xl overflow-hidden border border-white/10 bg-black/20">
+          <img
+            src="{{ featured_product.image_url }}"
+            alt="{{ featured_product.title }}"
+            class="w-full h-48 object-cover"
+          />
+        </div>
+        {% endif %}
+      </div>
+
+      <!-- Cuerpo y CTA WhatsApp -->
+      <div class="p-6 space-y-4">
+        <p class="text-sm text-neutral-600 leading-relaxed">{{ featured_product.description }}</p>
+
+        {% if featured_product.specs %}
+        <div class="p-3.5 rounded-xl bg-[#F7F8FA] border border-neutral-200 text-xs text-neutral-700 font-medium leading-relaxed">
+          {{ featured_product.specs }}
+        </div>
+        {% endif %}
+
+        <div class="flex items-end justify-between gap-4 pt-1">
+          <div>
+            <p class="text-[11px] text-neutral-500">Precio de venta</p>
+            <p class="text-2xl font-bold font-mono-tabular text-[#111214]">
+              {{ featured_product.price_cop | currency }}
+            </p>
+          </div>
+          {% if featured_product.points_bonus > 0 %}
+          <div class="text-right">
+            <span class="inline-flex items-center px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-mono-tabular font-bold">
+              Ganas +{{ featured_product.points_bonus | num }} pts
+            </span>
+          </div>
+          {% endif %}
+        </div>
+
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-2.5 pt-3 border-t border-neutral-200">
+          <button
+            type="button"
+            data-modal-close
+            data-promo-dismiss
+            class="px-4 py-2.5 text-xs font-medium text-neutral-700 bg-white border border-neutral-300 rounded-lg hover:bg-neutral-50 transition-colors"
+          >
+            Ahora no
+          </button>
+          <a
+            href="{{ site_settings.lab_whatsapp | wa_url('Hola LoyalSystem, me interesa el equipo en venta: ' ~ featured_product.title ~ ' (' ~ (featured_product.price_cop | currency) ~ '). ¿Aún está disponible?') }}"
+            target="_blank"
+            rel="noopener noreferrer"
+            data-promo-dismiss
+            class="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg transition-colors shadow-sm"
+          >
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+            Me interesa · Consultar por WhatsApp
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endif %}
 </div>
 {% endblock %}

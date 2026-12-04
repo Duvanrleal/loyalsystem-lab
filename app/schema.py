@@ -102,6 +102,35 @@ SCHEMA_STATEMENTS: list[str] = [
         FOREIGN KEY (client_id) REFERENCES clients(id) ON DELETE CASCADE
     )
     """,
+    """
+    CREATE TABLE IF NOT EXISTS site_settings (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        lab_whatsapp TEXT NOT NULL DEFAULT '+57 300 000 0000',
+        whatsapp_webhook_url TEXT NOT NULL DEFAULT '',
+        instagram_url TEXT NOT NULL DEFAULT '',
+        facebook_url TEXT NOT NULL DEFAULT '',
+        tiktok_url TEXT NOT NULL DEFAULT '',
+        youtube_url TEXT NOT NULL DEFAULT '',
+        address_text TEXT NOT NULL DEFAULT 'Laboratorio Técnico LoyalSystem · Atención con cita previa',
+        schedule_text TEXT NOT NULL DEFAULT 'Lunes a Sábado · 9:00 a.m. – 6:00 p.m.',
+        updated_at TEXT NOT NULL
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS promo_products (
+        id TEXT PRIMARY KEY,
+        title TEXT NOT NULL,
+        badge_text TEXT NOT NULL DEFAULT 'EN VENTA · DESTACADO',
+        description TEXT NOT NULL,
+        specs TEXT NOT NULL DEFAULT '',
+        price_cop INTEGER NOT NULL,
+        points_bonus INTEGER NOT NULL DEFAULT 500,
+        image_url TEXT NOT NULL DEFAULT '',
+        is_featured_popup INTEGER NOT NULL DEFAULT 0,
+        is_active INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL
+    )
+    """,
     "CREATE INDEX IF NOT EXISTS idx_clients_last_activity ON clients(last_activity_at DESC)",
     "CREATE INDEX IF NOT EXISTS idx_tx_client_created ON point_transactions(client_id, created_at DESC)",
     "CREATE INDEX IF NOT EXISTS idx_tx_created ON point_transactions(created_at DESC)",
@@ -496,6 +525,55 @@ def init_db(database: Database, cfg: Settings | None = None) -> None:
     existing_tx = database.query_one("SELECT id FROM point_transactions LIMIT 1")
     if not existing_cli and not existing_tx:
         seed_demo_records(database)
+
+    # 6. Configuración de WhatsApp y redes sociales del laboratorio
+    existing_site = database.query_one("SELECT id FROM site_settings WHERE id = 1")
+    if not existing_site:
+        database.execute(
+            """
+            INSERT INTO site_settings
+            (id, lab_whatsapp, whatsapp_webhook_url, instagram_url, facebook_url,
+             tiktok_url, youtube_url, address_text, schedule_text, updated_at)
+            VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                active_cfg.lab_whatsapp,
+                active_cfg.whatsapp_webhook_url,
+                "https://instagram.com/loyalsystem",
+                "https://facebook.com/loyalsystem",
+                "https://tiktok.com/@loyalsystem",
+                "",
+                "Laboratorio Técnico LoyalSystem · Soporte en Hardware y Software",
+                "Lunes a Sábado · 9:00 a.m. – 6:00 p.m.",
+                now,
+            ),
+        )
+
+    # 7. Producto destacado en venta (para ventana emergente promocional)
+    existing_prod = database.query_one("SELECT id FROM promo_products LIMIT 1")
+    if not existing_prod:
+        database.execute(
+            """
+            INSERT INTO promo_products
+            (id, title, badge_text, description, specs, price_cop, points_bonus,
+             image_url, is_featured_popup, is_active, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 1, ?)
+            """,
+            (
+                "prod_01",
+                "Portátil Empresarial HP ProBook 450 G8",
+                "EQUIPO EN VENTA · VERIFICADO EN LABORATORIO",
+                (
+                    "Equipo corporativo revisado y certificado por LoyalSystem, con mantenimiento "
+                    "preventivo recién hecho, Windows activado, cargador original y garantía directa."
+                ),
+                "Intel Core i5 · 16 GB RAM · SSD NVMe 512 GB · Pantalla 15.6\" FHD · Garantía directa",
+                1450000,
+                500,
+                "",
+                now,
+            ),
+        )
 
 
 def seed_catalog_services(database: Database) -> None:

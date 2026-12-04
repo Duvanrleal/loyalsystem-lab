@@ -82,7 +82,11 @@ class Database:
         return conn
 
     def _turso_pipeline(self, requests_list: list[dict[str, Any]]) -> list[dict[str, Any]]:
-        pipeline_url = f"{self.cfg.turso_database_url.rstrip('/')}/v2/pipeline"
+        base_url = self.cfg.turso_database_url.rstrip("/")
+        if base_url.startswith("libsql://"):
+            base_url = base_url.replace("libsql://", "https://", 1)
+
+        pipeline_url = f"{base_url}/v2/pipeline"
         headers = {
             "Authorization": f"Bearer {self.cfg.turso_auth_token}",
             "Content-Type": "application/json",

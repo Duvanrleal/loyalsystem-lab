@@ -145,6 +145,78 @@
       {% endfor %}
     </div>
   </div>
+
+  <!-- Productos en venta y Ventana Emergente (Popup del Portal) -->
+  <div class="bg-white border border-neutral-200 rounded-xl p-6">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-neutral-200">
+      <div>
+        <h2 class="text-lg font-bold text-[#111214]">Productos en venta y Ventana Emergente (Popup)</h2>
+        <p class="text-xs text-neutral-500 mt-0.5">
+          El producto marcado como <strong>Popup activo</strong> aparecerá en una ventana emergente al entrar al Portal del Cliente con botón directo a WhatsApp.
+        </p>
+      </div>
+      <button type="button" data-modal-open="catalog-product-modal" class="px-3.5 py-2 text-xs font-semibold text-white bg-[#111214] rounded-lg hover:bg-neutral-800 whitespace-nowrap shrink-0">
+        + Publicar equipo en venta
+      </button>
+    </div>
+
+    {% if not all_products %}
+    <div class="py-8 text-center text-xs text-neutral-500">
+      No hay productos en venta registrados. Publica un equipo para mostrarlo como ventana emergente en el portal.
+    </div>
+    {% else %}
+    <div class="divide-y divide-neutral-200">
+      {% for prod in all_products %}
+      <div class="py-4 flex flex-col md:flex-row md:items-center justify-between gap-4 {% if not prod.is_active %}opacity-60{% endif %}">
+        <div class="min-w-0 space-y-1">
+          <div class="flex flex-wrap items-center gap-2">
+            <p class="text-sm font-bold text-[#111214]">{{ prod.title }}</p>
+            {% if prod.is_featured_popup and prod.is_active %}
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">Popup activo en Portal</span>
+            {% endif %}
+            {% if not prod.is_active %}
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-neutral-100 text-neutral-600">Oculto</span>
+            {% endif %}
+          </div>
+          <p class="text-xs text-neutral-600">{{ prod.description }}</p>
+          {% if prod.specs %}
+          <p class="text-[11px] text-neutral-500 font-mono-tabular">{{ prod.specs }}</p>
+          {% endif %}
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+          <div class="text-right mr-1">
+            <p class="font-mono-tabular text-sm font-bold text-[#111214]">{{ prod.price_cop | currency }}</p>
+            <p class="font-mono-tabular text-[11px] text-emerald-700 font-semibold">+{{ prod.points_bonus | num }} pts</p>
+          </div>
+          <button
+            type="button"
+            data-modal-open="catalog-product-modal"
+            data-product-id="{{ prod.id }}"
+            data-title="{{ prod.title }}"
+            data-badge-text="{{ prod.badge_text }}"
+            data-description="{{ prod.description }}"
+            data-specs="{{ prod.specs }}"
+            data-price-cop="{{ prod.price_cop }}"
+            data-points-bonus="{{ prod.points_bonus }}"
+            data-image-url="{{ prod.image_url }}"
+            data-is-featured="{{ prod.is_featured_popup }}"
+            data-is-active="{{ prod.is_active }}"
+            class="px-2.5 py-1.5 text-xs font-medium text-neutral-700 bg-neutral-100 hover:bg-neutral-200 rounded-md"
+          >
+            Editar
+          </button>
+          <form method="post" action="/admin/catalog/products/{{ prod.id }}/delete">
+            <button type="submit" class="px-2.5 py-1.5 text-xs font-medium text-red-700 bg-red-50 hover:bg-red-100 rounded-md">
+              Eliminar
+            </button>
+          </form>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
 </div>
 {% endblock %}
 
@@ -249,6 +321,69 @@
       <div class="flex justify-end gap-2 pt-3 border-t border-neutral-200">
         <button type="button" data-modal-close class="px-4 py-2 text-sm text-neutral-700 bg-white border border-neutral-300 rounded-lg">Cancelar</button>
         <button type="submit" class="px-5 py-2 text-sm font-semibold text-white bg-[#111214] rounded-lg hover:bg-neutral-800">Guardar recompensa</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal Crear/Editar Producto en Venta (Popup) -->
+<div id="catalog-product-modal" hidden class="modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-[2px] p-4" role="dialog" aria-modal="true" aria-labelledby="catalog-product-modal-title">
+  <div class="bg-white border border-neutral-200 rounded-xl w-full max-w-lg max-h-[92vh] overflow-y-auto shadow-xl">
+    <div class="flex items-center justify-between px-6 py-4 border-b border-neutral-200 sticky top-0 bg-white">
+      <h2 id="catalog-product-modal-title" class="text-lg font-semibold text-[#111214]">Producto en venta</h2>
+      <button type="button" data-modal-close aria-label="Cerrar" class="p-2 text-neutral-400 hover:text-neutral-700 rounded-lg">✕</button>
+    </div>
+    <form id="catalog-product-form" method="post" action="/admin/catalog/products" class="p-6 space-y-4">
+      <input type="hidden" name="product_id" value="" />
+      <div>
+        <label class="block text-xs font-semibold text-neutral-700 mb-1.5">Nombre del equipo / producto *</label>
+        <input name="title" type="text" required minlength="3" placeholder="Ej. Portátil HP ProBook 450 G8" class="w-full px-3.5 py-2 text-sm border border-neutral-300 rounded-lg" />
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-neutral-700 mb-1.5">Etiqueta promocional</label>
+        <input name="badge_text" type="text" placeholder="EQUIPO EN VENTA · VERIFICADO EN LABORATORIO" class="w-full px-3.5 py-2 text-sm border border-neutral-300 rounded-lg" />
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-semibold text-neutral-700 mb-1.5">Precio de venta (COP) *</label>
+          <input name="price_cop" type="number" min="0" step="10000" required class="w-full px-3.5 py-2 text-sm font-mono-tabular border border-neutral-300 rounded-lg" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-neutral-700 mb-1.5">Puntos LoyalSystem de bono</label>
+          <input name="points_bonus" type="number" min="0" step="50" value="500" class="w-full px-3.5 py-2 text-sm font-mono-tabular border border-neutral-300 rounded-lg" />
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-neutral-700 mb-1.5">Especificaciones técnicas</label>
+        <input name="specs" type="text" placeholder="Intel Core i5 · 16 GB RAM · SSD 512 GB · Garantía directa" class="w-full px-3.5 py-2 text-sm border border-neutral-300 rounded-lg" />
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-neutral-700 mb-1.5">Descripción</label>
+        <textarea name="description" rows="2" class="w-full px-3.5 py-2 text-sm border border-neutral-300 rounded-lg resize-none"></textarea>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-neutral-700 mb-1.5">URL de imagen del producto (opcional)</label>
+        <input name="image_url" type="text" placeholder="https://... o /static/img/..." class="w-full px-3.5 py-2 text-sm border border-neutral-300 rounded-lg" />
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-semibold text-neutral-700 mb-1.5">Mostrar en Ventana Emergente (Popup)</label>
+          <select name="is_featured_popup" class="w-full px-3 py-2 text-sm border border-neutral-300 rounded-lg">
+            <option value="1">Sí, mostrar como Popup en el Portal</option>
+            <option value="0">No mostrar en Popup</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-neutral-700 mb-1.5">Estado</label>
+          <select name="is_active" class="w-full px-3 py-2 text-sm border border-neutral-300 rounded-lg">
+            <option value="1">Activo (En venta)</option>
+            <option value="0">Oculto / Vendido</option>
+          </select>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-3 border-t border-neutral-200">
+        <button type="button" data-modal-close class="px-4 py-2 text-sm text-neutral-700 bg-white border border-neutral-300 rounded-lg">Cancelar</button>
+        <button type="submit" class="px-5 py-2 text-sm font-semibold text-white bg-[#111214] rounded-lg hover:bg-neutral-800">Guardar producto</button>
       </div>
     </form>
   </div>
