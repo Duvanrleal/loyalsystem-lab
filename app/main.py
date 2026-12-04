@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import json
+import os
+import re
 import threading
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -33,6 +36,36 @@ ADMIN_COOKIE = "ls_admin_session"
 PORTAL_COOKIE = "ls_portal_client"
 FLASH_COOKIE = "ls_flash"
 WA_NOTIFY_COOKIE = "ls_wa_notify"
+
+
+ALLOWED_IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp"}
+MAX_PRODUCT_IMAGE_BYTES = 1_572_864  # 1.5 MB
+
+
+def _detect_image_type(raw_bytes: bytes) -> tuple[str, str] | None:
+    """Valida firma binaria (magic bytes) y devuelve (content_type, extension)."""
+    if raw_bytes.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png", ".png"
+    if raw_bytes.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg", ".jpg"
+    if len(raw_bytes) >= 12 and raw_bytes[:4] == b"RIFF" and raw_bytes[8:12] == b"WEBP":
+        return "image/webp", ".webp"
+    return None
+
+
+def _list_project_product_images(products_dir: Path) -> list[dict[str, str]]:
+    if not products_dir.exists():
+        return []
+    found: list[dict[str, str]] = []
+    for entry in sorted(products_dir.iterdir(), key=lambda p: p.name.lower()):
+        if entry.is_file() and entry.suffix.lower() in ALLOWED_IMAGE_EXTS:
+            found.append(
+                {
+                    "name": entry.name,
+                    "url": f"/static/img/products/{entry.name}",
+                }
+            )
+    return found
 
 
 def _safe_redirect_path(target: str | None, fallback: str = "/admin") -> str:
@@ -797,12 +830,14 @@ def create_app(database: Database | None = None, cfg: Settings | None = None) ->
         if isinstance(admin, RedirectResponse):
             return admin
 
+        products_dir = BASE_DIR / "static" / "img" / "products"
         ctx = admin_shared_context(admin, "services", "Catálogo de Servicios")
         ctx.update(
             {
                 "all_services": repo.list_services(active_only=False),
                 "all_rewards": repo.list_rewards(active_only=False),
                 "all_products": repo.list_products(active_only=False),
+                "project_product_images": _list_project_product_images(products_dir),
             }
         )
         return render(request, "admin/catalog.html", ctx)
@@ -873,7 +908,7 @@ def create_app(database: Database | None = None, cfg: Settings | None = None) ->
         return redirect_with_flash("/admin/catalog", "success", f"Recompensa {action}", f"«{title.strip()}» guardada correctamente.")
 
     @app.post("/admin/catalog/products")
-    def admin_save_product(
+    async def admin_save_product(
         request: Request,
         product_id: str = Form(""),
         title: str = Form(...),
@@ -883,6 +918,8 @@ def create_app(database: Database | None = None, cfg: Settings | None = None) ->
         price_cop: int = Form(0),
         points_bonus: int = Form(500),
         image_url: str = Form(""),
+        folder_image: str = Form(""),
+        image_file: UploadFile | None = File(None),
         is_featured_popup: str = Form("0"),
         is_active: str = Form("1"),
     ) -> RedirectResponse:
@@ -890,8 +927,37 @@ def create_app(database: Database | None = None, cfg: Settings | None = None) ->
         if isinstance(admin, RedirectResponse):
             return admin
 
+        # Determinar la URL inicial (carpeta predeterminada o URL manual)
+        chosen_image_url = image_url.strip()
+        clean_folder_img = folder_image.strip()
+        if clean_folder_img:
+            safe_name = Path(clean_folder_img).name
+            if safe_name and Path(safe_name).suffix.lower() in ALLOWED_IMAGE_EXTS:
+                chosen_image_url = f"/static/img/products/{safe_name}"
+
+        uploaded_bytes = b""
+        detected_img: tuple[str, str] | None = None
+        if image_file and image_file.filename:
+            uploaded_bytes = await image_file.read()
+            if len(uploaded_bytes) > 0:
+                if len(uploaded_bytes) > MAX_PRODUCT_IMAGE_BYTES:
+                    return redirect_with_flash(
+                        "/admin/catalog",
+                        "error",
+                        "Imagen demasiado pesada",
+                        "La imagen no debe superar 1.5 MB (usa JPG, PNG o WebP).",
+                    )
+                detected_img = _detect_image_type(uploaded_bytes)
+                if not detected_img:
+                    return redirect_with_flash(
+                        "/admin/catalog",
+                        "error",
+                        "Formato de imagen no permitido",
+                        "Solo se aceptan imágenes reales en formato JPG, PNG o WebP.",
+                    )
+
         try:
-            repo.save_product(
+            saved_id = repo.save_product(
                 product_id=product_id.strip() or None,
                 title=title,
                 badge_text=badge_text,
@@ -899,10 +965,25 @@ def create_app(database: Database | None = None, cfg: Settings | None = None) ->
                 specs=specs,
                 price_cop=price_cop,
                 points_bonus=points_bonus,
-                image_url=image_url,
+                image_url=chosen_image_url,
                 is_featured_popup=is_featured_popup in ("1", "true", "on"),
                 is_active=is_active in ("1", "true", "on"),
             )
+
+            if uploaded_bytes and detected_img:
+                content_type, ext = detected_img
+                # 1. Guardar en BD (SQLite / Turso) para que funcione siempre incluso en Vercel
+                repo.save_product_image(saved_id, content_type, uploaded_bytes)
+                # 2. En desarrollo local (fuera de Vercel), guardar copia en static/img/products/
+                if not os.getenv("VERCEL"):
+                    try:
+                        products_dir = BASE_DIR / "static" / "img" / "products"
+                        products_dir.mkdir(parents=True, exist_ok=True)
+                        slug = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")[:32] or saved_id
+                        local_copy = products_dir / f"{slug}-{saved_id[-6:]}{ext}"
+                        local_copy.write_bytes(uploaded_bytes)
+                    except OSError:
+                        pass
         except BusinessError as exc:
             return redirect_with_flash("/admin/catalog", "error", "Error al guardar producto", str(exc))
 
@@ -912,6 +993,18 @@ def create_app(database: Database | None = None, cfg: Settings | None = None) ->
             "success",
             f"Producto {action}",
             f"«{title.strip()}» guardado correctamente.",
+        )
+
+    @app.get("/media/products/{product_id}")
+    def serve_product_image(product_id: str) -> Response:
+        img = repo.get_product_image(product_id)
+        if not img:
+            return Response(status_code=404)
+        content_type, raw_bytes = img
+        return Response(
+            content=raw_bytes,
+            media_type=content_type,
+            headers={"Cache-Control": "public, max-age=3600"},
         )
 
     @app.post("/admin/catalog/products/{product_id}/delete")

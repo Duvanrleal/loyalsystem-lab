@@ -131,6 +131,15 @@ SCHEMA_STATEMENTS: list[str] = [
         created_at TEXT NOT NULL
     )
     """,
+    """
+    CREATE TABLE IF NOT EXISTS product_images (
+        product_id TEXT PRIMARY KEY,
+        content_type TEXT NOT NULL,
+        data_base64 TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        FOREIGN KEY (product_id) REFERENCES promo_products(id) ON DELETE CASCADE
+    )
+    """,
     "CREATE INDEX IF NOT EXISTS idx_clients_last_activity ON clients(last_activity_at DESC)",
     "CREATE INDEX IF NOT EXISTS idx_tx_client_created ON point_transactions(client_id, created_at DESC)",
     "CREATE INDEX IF NOT EXISTS idx_tx_created ON point_transactions(created_at DESC)",

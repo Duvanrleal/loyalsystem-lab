@@ -168,20 +168,29 @@
     <div class="divide-y divide-neutral-200">
       {% for prod in all_products %}
       <div class="py-4 flex flex-col md:flex-row md:items-center justify-between gap-4 {% if not prod.is_active %}opacity-60{% endif %}">
-        <div class="min-w-0 space-y-1">
-          <div class="flex flex-wrap items-center gap-2">
-            <p class="text-sm font-bold text-[#111214]">{{ prod.title }}</p>
-            {% if prod.is_featured_popup and prod.is_active %}
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">Popup activo en Portal</span>
-            {% endif %}
-            {% if not prod.is_active %}
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-neutral-100 text-neutral-600">Oculto</span>
+        <div class="flex items-start gap-3.5 min-w-0">
+          {% if prod.image_url %}
+          <img
+            src="{{ prod.image_url }}"
+            alt="{{ prod.title }}"
+            class="w-16 h-16 rounded-lg object-cover border border-neutral-200 shrink-0 bg-neutral-100"
+          />
+          {% endif %}
+          <div class="min-w-0 space-y-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <p class="text-sm font-bold text-[#111214]">{{ prod.title }}</p>
+              {% if prod.is_featured_popup and prod.is_active %}
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">Popup activo en Portal</span>
+              {% endif %}
+              {% if not prod.is_active %}
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-neutral-100 text-neutral-600">Oculto</span>
+              {% endif %}
+            </div>
+            <p class="text-xs text-neutral-600">{{ prod.description }}</p>
+            {% if prod.specs %}
+            <p class="text-[11px] text-neutral-500 font-mono-tabular">{{ prod.specs }}</p>
             {% endif %}
           </div>
-          <p class="text-xs text-neutral-600">{{ prod.description }}</p>
-          {% if prod.specs %}
-          <p class="text-[11px] text-neutral-500 font-mono-tabular">{{ prod.specs }}</p>
-          {% endif %}
         </div>
 
         <div class="flex flex-wrap items-center gap-2.5 shrink-0">
@@ -333,7 +342,7 @@
       <h2 id="catalog-product-modal-title" class="text-lg font-semibold text-[#111214]">Producto en venta</h2>
       <button type="button" data-modal-close aria-label="Cerrar" class="p-2 text-neutral-400 hover:text-neutral-700 rounded-lg">✕</button>
     </div>
-    <form id="catalog-product-form" method="post" action="/admin/catalog/products" class="p-6 space-y-4">
+    <form id="catalog-product-form" method="post" action="/admin/catalog/products" enctype="multipart/form-data" class="p-6 space-y-4">
       <input type="hidden" name="product_id" value="" />
       <div>
         <label class="block text-xs font-semibold text-neutral-700 mb-1.5">Nombre del equipo / producto *</label>
@@ -361,9 +370,60 @@
         <label class="block text-xs font-semibold text-neutral-700 mb-1.5">Descripción</label>
         <textarea name="description" rows="2" class="w-full px-3.5 py-2 text-sm border border-neutral-300 rounded-lg resize-none"></textarea>
       </div>
-      <div>
-        <label class="block text-xs font-semibold text-neutral-700 mb-1.5">URL de imagen del producto (opcional)</label>
-        <input name="image_url" type="text" placeholder="https://... o /static/img/..." class="w-full px-3.5 py-2 text-sm border border-neutral-300 rounded-lg" />
+
+      <!-- Imagen del producto: Subir archivo, elegir de static/img/products/ o URL -->
+      <div class="p-4 rounded-xl bg-[#F7F8FA] border border-neutral-200 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <p class="text-xs font-semibold text-[#111214]">Foto del producto (opcional)</p>
+          <span class="text-[11px] font-mono-tabular text-neutral-500">JPG, PNG o WebP · máx. 1.5 MB</span>
+        </div>
+
+        <div id="product-image-preview-wrap" hidden class="flex items-center gap-3 p-2 bg-white border border-neutral-200 rounded-lg">
+          <img id="product-image-preview" src="" alt="Vista previa" class="w-16 h-16 rounded-md object-cover border border-neutral-200 shrink-0" />
+          <div class="min-w-0 flex-1">
+            <p class="text-xs font-semibold text-[#111214]">Vista previa actual</p>
+            <button type="button" id="product-image-clear" class="text-[11px] font-medium text-red-600 hover:underline mt-0.5">
+              Quitar imagen
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <label for="prod-image-file" class="block text-[11px] font-semibold text-neutral-700 mb-1">
+            1. Subir imagen desde tu computador o celular
+          </label>
+          <input
+            id="prod-image-file"
+            name="image_file"
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            class="block w-full text-xs text-neutral-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-[#111214] file:text-white hover:file:bg-neutral-800"
+          />
+          <p class="text-[11px] text-neutral-500 mt-1">
+            Se guarda en la base de datos (compatible con Vercel + Turso) y en local también se guarda copia en <code class="font-mono-tabular">static/img/products/</code>.
+          </p>
+        </div>
+
+        {% if project_product_images %}
+        <div>
+          <label for="prod-folder-image" class="block text-[11px] font-semibold text-neutral-700 mb-1">
+            2. O elegir de la carpeta <code class="font-mono-tabular">static/img/products/</code>
+          </label>
+          <select id="prod-folder-image" name="folder_image" class="w-full px-3 py-2 text-xs bg-white border border-neutral-300 rounded-lg text-[#111214]">
+            <option value="">— No cambiar / usar subida o URL —</option>
+            {% for img in project_product_images %}
+            <option value="{{ img.name }}" data-url="{{ img.url }}">{{ img.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        {% endif %}
+
+        <div>
+          <label for="prod-image-url" class="block text-[11px] font-semibold text-neutral-700 mb-1">
+            {{ '3.' if project_product_images else '2.' }} O ruta / URL directa (opcional)
+          </label>
+          <input id="prod-image-url" name="image_url" type="text" placeholder="/static/img/products/mi-equipo.jpg o https://..." class="w-full px-3 py-1.5 text-xs font-mono-tabular bg-white border border-neutral-300 rounded-lg" />
+        </div>
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>

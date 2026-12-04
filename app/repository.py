@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import csv
 import io
 import json
@@ -1401,5 +1402,46 @@ class LoyaltyRepository:
         prod = self.get_product(product_id)
         if not prod:
             raise BusinessError("El producto no existe.")
-        self.db.execute("DELETE FROM promo_products WHERE id = ?", (product_id,))
+        self.db.execute_transaction(
+            [
+                ("DELETE FROM product_images WHERE product_id = ?", (product_id,)),
+                ("DELETE FROM promo_products WHERE id = ?", (product_id,)),
+            ]
+        )
         return prod
+
+    def save_product_image(self, product_id: str, content_type: str, raw_bytes: bytes) -> str:
+        """Guarda la imagen en base de datos (SQLite / Turso) y actualiza image_url."""
+        encoded = base64.b64encode(raw_bytes).decode("ascii")
+        now = utc_now_iso()
+        version_tag = str(abs(hash(now)) % 1_000_000)
+        media_url = f"/media/products/{product_id}?v={version_tag}"
+        self.db.execute_transaction(
+            [
+                (
+                    """
+                    INSERT OR REPLACE INTO product_images (product_id, content_type, data_base64, updated_at)
+                    VALUES (?, ?, ?, ?)
+                    """,
+                    (product_id, content_type, encoded, now),
+                ),
+                (
+                    "UPDATE promo_products SET image_url = ? WHERE id = ?",
+                    (media_url, product_id),
+                ),
+            ]
+        )
+        return media_url
+
+    def get_product_image(self, product_id: str) -> tuple[str, bytes] | None:
+        """Devuelve (content_type, raw_bytes) de una imagen subida desde el panel admin."""
+        row = self.db.query_one(
+            "SELECT content_type, data_base64 FROM product_images WHERE product_id = ?",
+            (product_id,),
+        )
+        if not row:
+            return None
+        try:
+            return str(row["content_type"]), base64.b64decode(row["data_base64"])
+        except Exception:
+            return None

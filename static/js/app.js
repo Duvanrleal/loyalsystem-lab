@@ -223,10 +223,67 @@
       form.querySelector('[name="specs"]').value = btn.dataset.specs || "";
       form.querySelector('[name="description"]').value = btn.dataset.description || "";
       form.querySelector('[name="image_url"]').value = btn.dataset.imageUrl || "";
+      const fileInput = form.querySelector('[name="image_file"]');
+      if (fileInput) fileInput.value = "";
+      const folderSel = form.querySelector('[name="folder_image"]');
+      if (folderSel) folderSel.value = "";
       form.querySelector('[name="is_featured_popup"]').value =
         btn.dataset.isFeatured === "0" ? "0" : "1";
       form.querySelector('[name="is_active"]').value = btn.dataset.isActive === "0" ? "0" : "1";
+      updateProductImagePreview(btn.dataset.imageUrl || "");
     }
+  }
+
+  // ---- Vista previa de imagen de producto en el modal ----
+  function updateProductImagePreview(src) {
+    const wrap = document.getElementById("product-image-preview-wrap");
+    const img = document.getElementById("product-image-preview");
+    if (!wrap || !img) return;
+    if (src) {
+      img.src = src;
+      wrap.hidden = false;
+    } else {
+      img.src = "";
+      wrap.hidden = true;
+    }
+  }
+
+  const prodFileInput = document.getElementById("prod-image-file");
+  if (prodFileInput) {
+    prodFileInput.addEventListener("change", function () {
+      const file = prodFileInput.files && prodFileInput.files[0];
+      if (!file) return;
+      const folderSel = document.getElementById("prod-folder-image");
+      if (folderSel) folderSel.value = "";
+      const reader = new FileReader();
+      reader.onload = () => updateProductImagePreview(String(reader.result || ""));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  const prodFolderSel = document.getElementById("prod-folder-image");
+  if (prodFolderSel) {
+    prodFolderSel.addEventListener("change", function () {
+      const opt = prodFolderSel.options[prodFolderSel.selectedIndex];
+      const url = opt ? opt.dataset.url || "" : "";
+      if (url) {
+        const urlInput = document.getElementById("prod-image-url");
+        if (urlInput) urlInput.value = url;
+        if (prodFileInput) prodFileInput.value = "";
+        updateProductImagePreview(url);
+      }
+    });
+  }
+
+  const prodClearBtn = document.getElementById("product-image-clear");
+  if (prodClearBtn) {
+    prodClearBtn.addEventListener("click", function () {
+      const urlInput = document.getElementById("prod-image-url");
+      if (urlInput) urlInput.value = "";
+      if (prodFileInput) prodFileInput.value = "";
+      if (prodFolderSel) prodFolderSel.value = "";
+      updateProductImagePreview("");
+    });
   }
 
   // ---- Lógica en vivo del Modal de Servicio ----

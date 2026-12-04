@@ -426,3 +426,74 @@ def test_featured_product_popup_crud_and_portal_display(client_and_db):
     assert "OFERTA ESPECIAL" in updated_portal
     assert "+600 pts" in updated_portal
 
+
+def test_product_image_upload_serving_and_validation(client_and_db, tmp_path):
+    from app.config import BASE_DIR
+
+    tc, database = client_and_db
+    login_admin(tc)
+    products_dir = BASE_DIR / "static" / "img" / "products"
+    before_files = set(products_dir.iterdir()) if products_dir.exists() else set()
+
+    try:
+        # 1. Subir un archivo que NO es imagen debe rechazarse
+        bad_resp = tc.post(
+            "/admin/catalog/products",
+            data={
+                "product_id": "",
+                "title": "Equipo Inválido",
+                "price_cop": "1000000",
+                "points_bonus": "100",
+                "is_featured_popup": "0",
+                "is_active": "1",
+            },
+            files={"image_file": ("malicioso.png", b"esto no es un png", "image/png")},
+            follow_redirects=True,
+        )
+        assert "Formato de imagen no permitido" in bad_resp.text
+
+        # 2. Subir una imagen PNG válida (1x1 px mínimo)
+        valid_png = (
+            b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01"
+            b"\x08\x02\x00\x00\x00\x90wS\xde\x00\x00\x00\x0cIDATx\x9cc\xf8\x0f\x00"
+            b"\x00\x01\x01\x00\x05\x18\xd8N\x00\x00\x00\x00IEND\xaeB`\x82"
+        )
+        ok_resp = tc.post(
+            "/admin/catalog/products",
+            data={
+                "product_id": "prod_01",
+                "title": "Portátil HP con Foto",
+                "badge_text": "DESTACADO",
+                "description": "Con foto cargada desde admin.",
+                "specs": "Core i5 · 16GB",
+                "price_cop": "1500000",
+                "points_bonus": "500",
+                "is_featured_popup": "1",
+                "is_active": "1",
+            },
+            files={"image_file": ("hp.png", valid_png, "image/png")},
+            follow_redirects=True,
+        )
+        assert "Producto actualizado" in ok_resp.text
+
+        prod = database.query_one("SELECT image_url FROM promo_products WHERE id = 'prod_01'")
+        assert prod["image_url"].startswith("/media/products/prod_01")
+
+        img_resp = tc.get(prod["image_url"])
+        assert img_resp.status_code == 200
+        assert img_resp.headers["content-type"] == "image/png"
+        assert img_resp.content == valid_png
+
+        # Verificar que en local también se guardó copia en static/img/products/ y aparece en el selector
+        after_files = set(products_dir.iterdir()) - before_files
+        assert len(after_files) == 1
+        saved_copy = next(iter(after_files))
+        catalog_html = tc.get("/admin/catalog").text
+        assert saved_copy.name in catalog_html
+    finally:
+        # Limpiar archivo temporal de prueba en static/img/products/
+        if products_dir.exists():
+            for extra in set(products_dir.iterdir()) - before_files:
+                extra.unlink(missing_ok=True)
+
+
