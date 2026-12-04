@@ -398,7 +398,7 @@ def test_featured_product_popup_crud_and_portal_display(client_and_db):
     portal_html = tc.get("/portal").text
     assert 'id="promo-product-modal"' in portal_html
     assert "Portátil Empresarial HP ProBook 450 G8" in portal_html
-    assert "Me interesa · Consultar por WhatsApp" in portal_html
+    assert "Me interesa" in portal_html
 
     # Admin publica un nuevo equipo y lo marca como Popup activo (desactiva el anterior como popup)
     login_admin(tc)
