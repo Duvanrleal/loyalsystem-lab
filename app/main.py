@@ -21,6 +21,7 @@ from app.db import Database, DatabaseError, db as default_db
 from app.domain import (
     CLIENT_TYPES,
     REQUEST_STATUSES,
+    build_status_whatsapp_message,
     build_whatsapp_url,
     calculate_suggested_points,
     format_currency,
@@ -36,6 +37,7 @@ ADMIN_COOKIE = "ls_admin_session"
 PORTAL_COOKIE = "ls_portal_client"
 FLASH_COOKIE = "ls_flash"
 WA_NOTIFY_COOKIE = "ls_wa_notify"
+ADMIN_WA_COOKIE = "ls_admin_wa_notify"
 
 
 ALLOWED_IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp"}
@@ -111,6 +113,9 @@ def create_app(database: Database | None = None, cfg: Settings | None = None) ->
     templates.env.filters["date_short"] = format_date_short
     templates.env.filters["datetime"] = format_datetime
     templates.env.filters["wa_url"] = build_whatsapp_url
+    templates.env.globals["status_wa_url"] = lambda phone, name, svc, dev, st: build_whatsapp_url(
+        phone, build_status_whatsapp_message(name, svc, dev, st)
+    )
 
     @app.middleware("http")
     async def db_init_middleware(request: Request, call_next: Any) -> Response:
@@ -163,9 +168,11 @@ def create_app(database: Database | None = None, cfg: Settings | None = None) ->
 
     def render(request: Request, template_name: str, context: dict[str, Any], status_code: int = 200) -> HTMLResponse:
         flash = consume_flash(request)
+        admin_wa_notify = verify_payload(request.cookies.get(ADMIN_WA_COOKIE), active_cfg.secret_key)
         full_ctx = {
             "request": request,
             "flash": flash,
+            "admin_wa_notify": admin_wa_notify,
             "client_types": CLIENT_TYPES,
             "request_statuses": REQUEST_STATUSES,
             "db_backend": active_db.backend_name,
@@ -174,6 +181,8 @@ def create_app(database: Database | None = None, cfg: Settings | None = None) ->
         resp = templates.TemplateResponse(request, template_name, full_ctx, status_code=status_code)
         if flash:
             resp.delete_cookie(FLASH_COOKIE, path="/")
+        if admin_wa_notify:
+            resp.delete_cookie(ADMIN_WA_COOKIE, path="/")
         return resp
 
     def admin_shared_context(admin_user: dict[str, Any], active_tab: str, nav_label: str) -> dict[str, Any]:
@@ -791,12 +800,68 @@ def create_app(database: Database | None = None, cfg: Settings | None = None) ->
         except BusinessError as exc:
             return redirect_with_flash(target, "error", "No se pudo actualizar la solicitud", str(exc))
 
-        return redirect_with_flash(
+        client = repo.get_client(req["client_id"])
+        wa_url = ""
+        wa_message = ""
+        if client:
+            wa_message = build_status_whatsapp_message(
+                client["full_name"],
+                req["service_name"],
+                req.get("device_info", ""),
+                status,
+            )
+            wa_url = build_whatsapp_url(client["phone"], wa_message)
+
+            # Envío automático opcional si el laboratorio configuró un webhook
+            site_settings = repo.get_site_settings()
+            webhook_url = (site_settings.get("whatsapp_webhook_url") or "").strip()
+            if webhook_url:
+                try:
+                    httpx.post(
+                        webhook_url,
+                        json={
+                            "event": "service_request.status_updated",
+                            "request_id": req["id"],
+                            "client_name": client["full_name"],
+                            "client_phone": client["phone"],
+                            "service_name": req["service_name"],
+                            "device_info": req.get("device_info", ""),
+                            "status": status,
+                            "message": wa_message,
+                        },
+                        timeout=3.0,
+                    )
+                except Exception:
+                    pass
+
+        resp = redirect_with_flash(
             target,
-            "info",
+            "success",
             "Estado de solicitud actualizado",
             f"{req['service_name']} pasó a estado «{status}».",
         )
+        if client and wa_url:
+            token = sign_payload(
+                {
+                    "client_name": client["full_name"],
+                    "client_phone": client["phone"],
+                    "service_name": req["service_name"],
+                    "status": status,
+                    "wa_url": wa_url,
+                },
+                active_cfg.secret_key,
+                max_age_seconds=300,
+            )
+            resp.set_cookie(
+                ADMIN_WA_COOKIE,
+                token,
+                httponly=True,
+                samesite="lax",
+                secure=active_cfg.is_production,
+                max_age=300,
+                path="/",
+            )
+        return resp
 
     @app.post("/admin/vouchers/{tx_id}/deliver")
     def admin_deliver_voucher(

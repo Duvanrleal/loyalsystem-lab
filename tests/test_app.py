@@ -497,3 +497,21 @@ def test_product_image_upload_serving_and_validation(client_and_db, tmp_path):
                 extra.unlink(missing_ok=True)
 
 
+def test_request_status_change_generates_client_whatsapp_notification(client_and_db):
+    tc, database = client_and_db
+    login_admin(tc)
+
+    # Cambiar estado de req_01 (cli_03 - Laura Sofía Gómez, +57 321 710 3348) a "Listo para entrega"
+    resp = tc.post(
+        "/admin/requests/req_01/status",
+        data={"status": "Listo para entrega", "return_to": "/admin"},
+        follow_redirects=True,
+    )
+    assert resp.status_code == 200
+    assert "Estado actualizado · Notificar al cliente" in resp.text
+    assert "https://wa.me/573217103348" in resp.text
+    assert "Listo%20para%20entrega" in resp.text
+    assert database.query_one("SELECT status FROM service_requests WHERE id = 'req_01'")["status"] == "Listo para entrega"
+
+
+

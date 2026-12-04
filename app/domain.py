@@ -85,6 +85,45 @@ def build_whatsapp_url(phone: str, message: str = "") -> str:
     return base
 
 
+def build_status_whatsapp_message(
+    client_name: str,
+    service_name: str,
+    device_info: str,
+    status: str,
+) -> str:
+    """Construye un mensaje personalizado de WhatsApp al cambiar el estado de una solicitud."""
+    device_part = f" ({device_info})" if (device_info or "").strip() else ""
+    if status == "En diagnóstico":
+        return (
+            f"Hola {client_name}, te informamos desde LoyalSystem que tu equipo{device_part} "
+            f"para «{service_name}» ya se encuentra *En diagnóstico*. Te avisaremos apenas tengamos el informe técnico."
+        )
+    if status == "En proceso":
+        return (
+            f"Hola {client_name}, tu servicio de «{service_name}»{device_part} en LoyalSystem "
+            f"ya está *En proceso* técnico."
+        )
+    if status == "Listo para entrega":
+        return (
+            f"Hola {client_name}, ¡buenas noticias! Tu equipo{device_part} ({service_name}) "
+            f"en LoyalSystem ya está *Listo para entrega*. Puedes pasar a recogerlo en nuestro horario de atención."
+        )
+    if status == "Completado":
+        return (
+            f"Hola {client_name}, tu servicio de «{service_name}»{device_part} en LoyalSystem "
+            f"fue marcado como *Completado*. ¡Gracias por confiar en nosotros! Ya puedes consultar tus puntos en el portal."
+        )
+    if status == "Cancelado":
+        return (
+            f"Hola {client_name}, tu solicitud de «{service_name}»{device_part} en LoyalSystem "
+            f"fue marcada como *Cancelada*. Si deseas reprogramarla, escríbenos por aquí."
+        )
+    return (
+        f"Hola {client_name}, tu solicitud de «{service_name}»{device_part} en LoyalSystem "
+        f"se encuentra en estado *{status}*. Pronto iniciaremos la atención."
+    )
+
+
 def calculate_suggested_points(
     base_points: int,
     amount_cop: int,
